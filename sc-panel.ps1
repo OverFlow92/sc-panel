@@ -1,0 +1,198 @@
+# Lance le serveur du panneau tactile Star Citizen.
+#   .\sc-panel.ps1           envoie vraiment les touches au jeu
+#   .\sc-panel.ps1 -DryRun   simulation : affiche les touches sans les envoyer
+#   .\sc-panel.ps1 -Local    n'ecoute que sur ce PC (tests, pas d'acces tablette)
+#   .\sc-panel.ps1 -GameLog 'D:\Jeux\StarCitizen\LIVE\Game.log'   si le journal n'est pas trouve
+param(
+    [int]$Port = 8765,
+    [switch]$DryRun,
+    [switch]$Local,
+    [string]$GameLog
+)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+
+# Jeton conserve entre deux lancements pour que le favori de la tablette reste valable.
+$tokenFile = Join-Path $root 'token.txt'
+if (Test-Path $tokenFile) {
+    $token = (Get-Content $tokenFile -Raw).Trim()
+} else {
+    $token = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    Set-Content -Path $tokenFile -Value $token -Encoding Ascii
+}
+
+# Journal du jeu : emplacements d'installation courants sur chaque disque.
+if (-not $GameLog) {
+    $GameLog = Get-PSDrive -PSProvider FileSystem | ForEach-Object {
+        Join-Path $_.Root 'Program Files\Roberts Space Industries\StarCitizen\LIVE\Game.log'
+        Join-Path $_.Root 'Roberts Space Industries\StarCitizen\LIVE\Game.log'
+        Join-Path $_.Root 'StarCitizen\LIVE\Game.log'
+    } | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+
+Add-Type -TypeDefinition (Get-Content (Join-Path $root 'ScPanel.cs') -Raw -Encoding UTF8)
+[ScPanel]::Start($root, $Port, $token, $DryRun.IsPresent, $Local.IsPresent, [string]$GameLog)
+
+if ($Local) {
+    $ips = @('127.0.0.1')
+} else {
+    $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } |
+        ForEach-Object { $_.IPAddress })
+}
+
+# Adresse HTTPS sur le port suivant, avec un certificat cree ici : le navigateur n'autorise le
+# maintien de l'ecran qu'en HTTPS. Si elle echoue, l'adresse HTTP continue de fonctionner.
+$httpsPort = $Port + 1
+$certFile = Join-Path $root 'cert.pfx'
+$certPass = 'sc-panel'
+$httpsError = $null
+try {
+    if (-not (Test-Path $certFile)) {
+        $rsa = [System.Security.Cryptography.RSA]::Create(2048)
+        $request = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest('CN=SC Panel', $rsa,
+            [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $names = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder
+        foreach ($ip in $ips) { $names.AddIpAddress([System.Net.IPAddress]::Parse($ip)) }
+        $request.CertificateExtensions.Add($names.Build())
+        $cert = $request.CreateSelfSigned((Get-Date).AddDays(-1), (Get-Date).AddYears(5))
+        [IO.File]::WriteAllBytes($certFile, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $certPass))
+    }
+    [ScPanel]::StartHttps($certFile, $certPass, $httpsPort, $Local.IsPresent)
+} catch {
+    $httpsError = $_.Exception.Message
+}
+
+$Host.UI.RawUI.WindowTitle = 'SC Panel'
+if ([ScPanel]::EnableAnsi()) {
+    # --- Ecran d'accueil en couleur. Ce fichier reste en ASCII pur (PowerShell 5.1) :
+    # les caracteres speciaux sont fabriques a partir de leur code.
+    $E = [char]27
+    $R = "$E[0m"
+    function Rgb([int]$r, [int]$g, [int]$b) { "$E[38;2;$r;$g;${b}m" }
+    function Mix($a, $b, [double]$t) { @([int]($a[0] + ($b[0] - $a[0]) * $t), [int]($a[1] + ($b[1] - $a[1]) * $t), [int]($a[2] + ($b[2] - $a[2]) * $t)) }
+    $c1 = @(60, 200, 245); $c2 = @(170, 120, 255); $dim = Rgb 70 85 100; $txt = Rgb 215 227 238; $acc = Rgb 60 200 245
+    $glyph = @{ '#' = [char]0x2588; '>' = [char]0x2557; '=' = [char]0x2550; '<' = [char]0x2554; ')' = [char]0x255D; '|' = [char]0x2551; '(' = [char]0x255A }
+
+    # Lettres "SC PANEL" (police ANSI Shadow) : # bloc plein, les autres signes dessinent l'ombre.
+    $S = '#######>', '##<====)', '#######>', '(====##|', '#######|', '(======)'
+    $C = ' ######>', '##<====)', '##|     ', '##|     ', '(######>', ' (=====)'
+    $P = '######> ', '##<==##>', '######<)', '##<===) ', '##|     ', '(=)     '
+    $A = ' #####> ', '##<==##>', '#######|', '##<==##|', '##|  ##|', '(=)  (=)'
+    $N = '###>   ##>', '####>  ##|', '##<##> ##|', '##|(##>##|', '##| (####|', '(=)  (===)'
+    $EE = '#######>', '##<====)', '#####>  ', '##<==)  ', '#######>', '(======)'
+    $L = '##>     ', '##|     ', '##|     ', '##|     ', '#######>', '(======)'
+    $rows = 0..5 | ForEach-Object { $S[$_] + $C[$_] + '    ' + $P[$_] + $A[$_] + $N[$_] + $EE[$_] + $L[$_] }
+    $width = ($rows | Measure-Object -Property Length -Maximum).Maximum
+
+    # Champ d'etoiles : quelques points pales, au hasard.
+    $rnd = New-Object System.Random
+    function Stars {
+        $line = ''
+        for ($i = 0; $i -lt $width + 4; $i++) {
+            $p = $rnd.Next(100)
+            if ($p -lt 3) { $line += (Rgb 200 230 255) + [char]0x2726 }
+            elseif ($p -lt 9) { $line += (Rgb 90 110 140) + [char]0x00B7 }
+            elseif ($p -lt 11) { $line += (Rgb 120 150 190) + '.' }
+            else { $line += ' ' }
+        }
+        $line + $R
+    }
+
+    # Etoiles tirees une fois, pour que l'en-tete reste identique quand on le redessine.
+    $starsTop = Stars; $starsBottom = Stars
+
+    # En-tete fixe : le logo et le cadre restent en haut, seul le journal des touches defile dessous.
+    function Show-Header([bool]$animate) {
+        [Console]::Write("$E[r$E[2J$E[3J$E[H")
+        Write-Host ''
+        Write-Host ('  ' + $starsTop)
+        foreach ($row in $rows) {
+            $out = '    '
+            for ($i = 0; $i -lt $row.Length; $i++) {
+                $ch = [string]$row[$i]
+                if ($ch -eq ' ') { $out += ' '; continue }
+                $col = Mix $c1 $c2 ($i / [double]$width)
+                if ($ch -ne '#') { $col = @([int]($col[0] * .45), [int]($col[1] * .45), [int]($col[2] * .55)) }
+                $out += (Rgb $col[0] $col[1] $col[2]) + $glyph[$ch]
+            }
+            Write-Host ($out + $R)
+        }
+        Write-Host ('  ' + $starsBottom)
+
+        # Sous-titre tape lettre par lettre.
+        $sub = 'PANNEAU DE BORD TACTILE  //  STAR CITIZEN'
+        $pad = ' ' * [Math]::Max(0, [int](($width + 4 - $sub.Length) / 2))
+        [Console]::Write('  ' + $pad + $acc)
+        foreach ($ch in $sub.ToCharArray()) { [Console]::Write($ch); if ($animate) { Start-Sleep -Milliseconds 12 } }
+        Write-Host $R
+        Write-Host ''
+    
+        # Cadre d'informations aux coins arrondis.
+        $inner = $width + 2
+        $h = [string][char]0x2500; $v = [string][char]0x2502
+        function Frame([string]$label, [string]$value, [string]$color) {
+            $text = ' ' + $label.PadRight(9) + ' ' + $value
+            if ($text.Length -gt $inner) { $text = $text.Substring(0, $inner - 3) + '...' }
+            $fill = ' ' * ($inner - $text.Length)
+            $labelPart = ' ' + $label.PadRight(9) + ' '
+            Write-Host ('  ' + $acc + $v + $dim + $labelPart + $color + $text.Substring($labelPart.Length) + $fill + $acc + $v + $R)
+        }
+        $diamond = [char]0x25C6
+        Write-Host ('  ' + $acc + [char]0x256D + $h + ' ' + $txt + 'SYSTEMES ' + $acc + ($h * ($inner - 11)) + [char]0x256E + $R)
+        if ($DryRun) { Frame 'STATUT' "$diamond SIMULATION : aucune touche envoyee" (Rgb 245 181 60) }
+        else { Frame 'STATUT' "$diamond EN LIGNE" (Rgb 69 223 138) }
+        if ($GameLog) { Frame 'JOURNAL' $GameLog $txt } else { Frame 'JOURNAL' 'introuvable (voir -GameLog)' (Rgb 245 181 60) }
+        foreach ($ip in $ips) { Frame 'PANNEAU' "http://${ip}:$Port/?t=$token" (Rgb 69 223 138) }
+        if ($httpsError) { Frame 'HTTPS' "indisponible : $httpsError" (Rgb 245 181 60) }
+        else { foreach ($ip in $ips) { Frame 'ECRAN ON' "https://${ip}:$httpsPort/?t=$token" (Rgb 69 223 138) } }
+        Frame 'JETON' $token $txt
+        Write-Host ('  ' + $acc + [char]0x2570 + ($h * $inner) + [char]0x256F + $R)
+        Write-Host ('  ' + $dim + 'Ctrl+C pour arreter  ' + [char]0x00B7 + '  ECRAN ON : adresse qui garde l''ecran du telephone allume' + $R)
+        Write-Host ''
+        Write-Host ('  ' + $acc + ($h * 3) + ' ' + $txt + 'JOURNAL DES TOUCHES ' + $acc + ($h * ($inner - 22)) + $R)
+    }
+    function Set-LogRegion {
+        $script:logTop = [Console]::CursorTop - [Console]::WindowTop + 1
+        $height = [Console]::WindowHeight
+        # Fenetre trop basse : on laisse tout defiler normalement.
+        if ($height -gt $script:logTop + 2) { [Console]::Write("$E[$($script:logTop);$($height)r$E[$($script:logTop);1H") }
+    }
+    Show-Header $true
+    Set-LogRegion
+    $ansi = $true
+} else {
+    Write-Host ''
+    Write-Host '  Panneau Star Citizen pret.' -ForegroundColor Cyan
+    if ($DryRun) { Write-Host '  MODE SIMULATION : aucune touche ne sera envoyee.' -ForegroundColor Yellow }
+    if ($GameLog) { Write-Host "  Journal du jeu : $GameLog" }
+    else { Write-Host '  Journal du jeu introuvable : position et juridiction indisponibles (voir -GameLog).' -ForegroundColor Yellow }
+    Write-Host '  Ouvre une de ces adresses sur la tablette (meme reseau) :'
+    foreach ($ip in $ips) { Write-Host "    http://${ip}:$Port/?t=$token" -ForegroundColor Green }
+    if ($httpsError) {
+        Write-Host "  HTTPS indisponible : $httpsError" -ForegroundColor Yellow
+    } else {
+        Write-Host '  Pour garder l''ecran allume (accepte l''avertissement de certificat) :'
+        foreach ($ip in $ips) { Write-Host "    https://${ip}:$httpsPort/?t=$token" -ForegroundColor Green }
+    }
+    Write-Host '  Ctrl+C pour arreter.'
+    Write-Host ''
+}
+
+try {
+    $size = [string][Console]::WindowWidth + 'x' + [Console]::WindowHeight
+    while ($true) {
+        Start-Sleep -Milliseconds 500
+        if (-not $ansi) { continue }
+        # Fenetre redimensionnee : on redessine l'en-tete et la zone du journal.
+        $now = [string][Console]::WindowWidth + 'x' + [Console]::WindowHeight
+        if ($now -ne $size) {
+            $size = $now
+            [ScPanel]::HoldLog($true)
+            try { Show-Header $false; Set-LogRegion } finally { [ScPanel]::HoldLog($false) }
+        }
+    }
+} finally {
+    if ($ansi) { [Console]::Write("$E[r") }
+    [ScPanel]::ReleaseAll('arret du serveur')
+}

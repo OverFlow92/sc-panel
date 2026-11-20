@@ -1,0 +1,463 @@
+{
+  "title": "SC Panel",
+  "auto": { "onBoard": "Vol", "offBoard": "Emotes" },
+  "layerPress": { "lead": 500, "tail": 200 },
+  "pages": [
+    {
+      "name": "Vol",
+      "groups": [
+        {
+          "name": "Systèmes", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Flight Ready", "action": "spaceship_general/v_flightready", "keys": "ralt+r", "color": "accent", "wide": true, "big": true },
+            { "label": "Alimentation", "action": "spaceship_power/v_power_toggle", "keys": "u", "mode": "toggle" },
+            { "label": "Moteurs", "action": "spaceship_power/v_power_toggle_thrusters", "keys": "i", "mode": "toggle" },
+            { "label": "Boucliers", "action": "spaceship_power/v_power_toggle_shields", "keys": "o", "mode": "toggle" },
+            { "label": "Armes", "action": "spaceship_power/v_power_toggle_weapons", "keys": "p", "mode": "toggle" },
+            { "label": "Phares", "action": "lights_controller/v_lights", "keys": "l", "mode": "toggle" },
+            { "label": "L.A.M.P", "action": "seat_general/v_light_amplification_toggle", "keys": "ralt+l", "mode": "toggle", "tap": true }
+          ]
+        },
+        {
+          "name": "Pilotage", "column": 2,
+          "buttons": [
+            { "label": "Postcombustion", "action": "spaceship_movement/v_afterburner", "keys": "lshift", "color": "warn" },
+            { "label": "Frein spatial", "action": "spaceship_movement/v_space_brake", "keys": "x" },
+            { "label": "Découplé", "action": "spaceship_movement/v_ifcs_vector_decoupling_toggle", "keys": "c", "mode": "toggle", "tap": true },
+            { "label": "Bloquer rotation", "action": "spaceship_movement/v_lock_rotation", "keys": "rshift", "mode": "toggle" }
+          ]
+        },
+        {
+          "name": "Navigation", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "Quantique", "action": "spaceship_movement/v_master_mode_cycle_long", "keys": "b", "color": "accent" },
+            { "label": "Carte stellaire", "action": "spaceship_hud/v_starmap", "keys": "f2" },
+            { "label": "Ping", "action": "spaceship_radar/v_invoke_ping", "keys": "tab" },
+            { "label": "Mode scan", "action": "seat_general/v_toggle_scan_mode", "keys": "v" },
+            { "label": "Minage / récup.", "action": "seat_general/v_cycle_industrial_mode", "keys": "m" },
+            { "label": "Héler", "action": "spaceship_target_hailing/v_target_hail", "keys": "9", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Écrans", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "mobiGlas", "action": "spaceship_hud/mobiglas", "keys": "f1" },
+            { "label": "Caméra", "action": "spaceship_view/v_view_cycle_fwd", "keys": "f4", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Atterrissage", "column": 4, "grid": 2,
+          "buttons": [
+            { "label": "Demande atterrissage", "action": "spaceship_movement/v_atc_request", "keys": "lalt+n", "mode": "tap", "color": "accent" },
+            { "label": "Train", "action": "spaceship_movement/v_toggle_landing_system", "keys": "n", "mode": "toggle", "tap": true },
+            { "label": "VTOL", "action": "spaceship_movement/v_vtol_toggle", "keys": "k", "mode": "toggle", "tap": true },
+            { "label": "Atterrissage auto", "action": "spaceship_movement/v_autoland", "keys": "n", "mode": "long", "ms": 1000 },
+            { "label": "Zone de chargement", "action": "spaceship_movement/v_atc_loading_area_request", "keys": "ralt+n", "mode": "tap" },
+            { "label": "Wing fold", "action": "spaceship_movement/v_transform_cycle", "keys": "lalt+k", "mode": "toggle", "tap": true },
+            { "label": "Open/Close Door", "action": "spaceship_general/v_toggle_all_doors", "keys": "ralt+backslash" },
+            { "label": "Verrous de quai", "action": "spaceship_general/v_toggle_all_portlocks", "keys": "ralt+k" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MFD",
+      "groups": [
+        {
+          "name": "Écrans", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "◀ Vue", "action": "vehicle_mfd/v_mfd_interact_cycle_backwards_short", "keys": "lalt+q" },
+            { "label": "Vue ▶", "action": "vehicle_mfd/v_mfd_interact_cycle_forwards_short", "keys": "lalt+e" },
+            { "label": "Écran principal", "action": "vehicle_mfd/v_mfd_soft_select_mfd_primary_short", "keys": "rctrl+f1", "wide": true },
+            { "label": "Écran gauche", "action": "vehicle_mfd/v_mfd_soft_select_cast_left_short", "keys": "rctrl+f2" },
+            { "label": "Écran droit", "action": "vehicle_mfd/v_mfd_soft_select_cast_right_short", "keys": "rctrl+f3" }
+          ]
+        },
+        {
+          "name": "Actions", "column": 1,
+          "buttons": [
+            { "label": "Réparer tout", "action": "vehicle_mfd/v_mfd_quick_action_repair_all", "keys": "rshift+f12", "color": "warn" }
+          ]
+        },
+        {
+          "name": "Afficher la vue", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "État perso", "action": "vehicle_mfd/v_mfd_select_view_self_status_short", "keys": "rctrl+f4" },
+            { "label": "État cible", "action": "vehicle_mfd/v_mfd_select_view_target_status_short", "keys": "rctrl+f5" },
+            { "label": "Scan", "action": "vehicle_mfd/v_mfd_select_view_scanning_short", "keys": "rctrl+f6" },
+            { "label": "Réseau ressources", "action": "vehicle_mfd/v_mfd_select_view_resource_network_short", "keys": "rshift+f11" },
+            { "label": "Configuration", "action": "vehicle_mfd/v_mfd_select_view_configuration_short", "keys": "rctrl+f7" },
+            { "label": "Communications", "action": "vehicle_mfd/v_mfd_select_view_comms_short", "keys": "rctrl+f8" },
+            { "label": "S.C.V.I.", "action": "vehicle_mfd/v_mfd_select_view_ifcs_short", "keys": "rctrl+f11" },
+            { "label": "Diagnostics", "action": "vehicle_mfd/v_mfd_select_view_diagnostics_short", "keys": "rctrl+f12" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Énergie",
+      "groups": [
+        {
+          "name": "Moteurs",
+          "buttons": [
+            { "label": "Moteurs −", "keys": "lalt+f6", "mode": "tap" },
+            { "label": "Moteurs min", "keys": "lalt+f6", "mode": "long", "ms": 1000, "color": "warn" },
+            { "label": "Moteurs +", "keys": "f6", "mode": "tap" },
+            { "label": "Moteurs max", "keys": "f6", "mode": "long", "ms": 1000, "color": "accent" }
+          ]
+        },
+        {
+          "name": "Boucliers",
+          "buttons": [
+            { "label": "Boucliers −", "keys": "lalt+f7", "mode": "tap" },
+            { "label": "Boucliers min", "keys": "lalt+f7", "mode": "long", "ms": 1000, "color": "warn" },
+            { "label": "Boucliers +", "keys": "f7", "mode": "tap" },
+            { "label": "Boucliers max", "keys": "f7", "mode": "long", "ms": 1000, "color": "accent" }
+          ]
+        },
+        {
+          "name": "Armes",
+          "buttons": [
+            { "label": "Armes −", "keys": "lalt+f5", "mode": "tap" },
+            { "label": "Armes min", "keys": "lalt+f5", "mode": "long", "ms": 1000, "color": "warn" },
+            { "label": "Armes +", "keys": "f5", "mode": "tap" },
+            { "label": "Armes max", "keys": "f5", "mode": "long", "ms": 1000, "color": "accent" }
+          ]
+        },
+        {
+          "name": "Répartition",
+          "buttons": [
+            { "label": "Réinitialiser", "keys": "f8", "mode": "tap" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Combat",
+      "groups": [
+        {
+          "name": "Contre-mesures", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Leurre", "action": "spaceship_defensive/v_weapon_countermeasure_decoy_launch", "keys": "h", "color": "warn" },
+            { "label": "Bruit", "action": "spaceship_defensive/v_weapon_countermeasure_noise_launch", "keys": "j", "color": "warn" },
+            { "label": "Salve leurres +", "action": "spaceship_defensive/v_weapon_countermeasure_decoy_burst_increase", "keys": "ralt+h" },
+            { "label": "Salve leurres −", "action": "spaceship_defensive/v_weapon_countermeasure_decoy_burst_decrease", "keys": "lalt+h" }
+          ]
+        },
+        {
+          "name": "Ciblage", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Tourelles auto", "action": "spaceship_auto_weapons/v_weapon_toggle_ai", "keys": "slash" },
+            { "label": "Déverrouiller cible", "action": "spaceship_targeting/v_target_unlock", "keys": "lalt+t", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Armement", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "Armes", "action": "spaceship_power/v_power_toggle_weapons", "keys": "p", "mode": "toggle" },
+            { "label": "Mode opérateur", "action": "seat_general/v_operator_mode_cycle_forward", "keys": "mouse3", "mode": "tap" },
+            { "label": "Cardans", "action": "spaceship_weapons/v_weapon_gimbals_state_toggle", "keys": "g", "mode": "tap" },
+            { "label": "Type de visée", "action": "spaceship_weapons/v_weapon_aim_type_cycle", "keys": "ralt+g", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Tourelle à distance", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "Tourelle 1", "action": "seat_general/v_enter_remote_turret_1", "keys": "rshift+f1" },
+            { "label": "Tourelle 2", "action": "seat_general/v_enter_remote_turret_2", "keys": "rshift+f2" },
+            { "label": "Tourelle 3", "action": "seat_general/v_enter_remote_turret_3", "keys": "rshift+f3" },
+            { "label": "Sortir", "action": "turret_movement/turret_remote_exit", "keys": "y", "mode": "tap" },
+            { "label": "◀ Précédente", "action": "turret_movement/turret_remote_cycle_prev", "keys": "a", "mode": "tap" },
+            { "label": "Suivante ▶", "action": "turret_movement/turret_remote_cycle_next", "keys": "d", "mode": "tap" },
+            { "label": "Recentrer", "action": "turret_advanced/turret_recenter", "keys": "c" },
+            { "label": "Stabilisation", "action": "turret_movement/turret_gyromode", "keys": "e", "mode": "toggle" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Urgence",
+      "groups": [
+        {
+          "name": "Évacuation", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Quitter le siège", "action": "default/pl_exit", "keys": "y" },
+            { "label": "Sortie d'urgence", "action": "seat_general/v_emergency_exit", "keys": "lshift+u", "mode": "tap", "color": "warn" },
+            { "label": "Éjection", "action": "seat_general/v_eject", "keys": "ralt+y", "color": "danger", "confirm": true },
+            { "label": "Autodestruction", "action": "spaceship_general/v_self_destruct", "keys": "backspace", "mode": "momentary", "color": "danger", "confirm": true }
+          ]
+        },
+        {
+          "name": "Combinaison", "column": 2,
+          "buttons": [
+            { "label": "Casque", "action": "player/toggleEquipHelmet", "keys": "ralt+h", "mode": "tap" },
+            { "label": "Essuyer la visière", "action": "spaceship_hud/visor_wipe", "keys": "lalt+x" },
+            { "label": "Lampe torche", "action": "player/toggle_flashlight", "keys": "t" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Minage",
+      "optional": true,
+      "groups": [
+        {
+          "name": "Laser", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Mode industriel", "action": "seat_general/v_cycle_industrial_mode", "keys": "m", "wide": true },
+            { "label": "Laser ON/OFF", "action": "spaceship_mining/v_toggle_mining_laser_type", "keys": "lalt+mouse1", "mode": "toggle" },
+            { "label": "Tir laser", "action": "spaceship_mining/v_toggle_mining_laser_fire", "keys": "mouse1", "mode": "toggle", "tap": true, "color": "accent" },
+            { "label": "Puissance +", "action": "spaceship_mining/v_increase_mining_throttle", "keys": "rshift+f4" },
+            { "label": "Puissance −", "action": "spaceship_mining/v_decrease_mining_throttle", "keys": "rshift+f5" }
+          ]
+        },
+        {
+          "name": "Modules", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "Module 1", "action": "spaceship_mining/v_mining_use_consumable1", "keys": "lalt+1" },
+            { "label": "Module 2", "action": "spaceship_mining/v_mining_use_consumable2", "keys": "lalt+2" },
+            { "label": "Module 3", "action": "spaceship_mining/v_mining_use_consumable3", "keys": "lalt+3" },
+            { "label": "Module fixe", "action": "spaceship_mining/v_mining_use_permanent_modifier", "keys": "lalt+4" }
+          ]
+        },
+        {
+          "name": "Cargaison", "column": 2,
+          "buttons": [
+            { "label": "Délester", "action": "spaceship_mining/v_jettison_volatile_cargo", "keys": "lalt+j", "color": "danger", "confirm": true }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Recyclage",
+      "optional": true,
+      "groups": [
+        {
+          "name": "Têtes (tir)", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Mode industriel", "action": "seat_general/v_cycle_industrial_mode", "keys": "m", "wide": true },
+            { "label": "Gauche", "action": "spaceship_salvage/v_salvage_toggle_fire_left", "keys": "ralt+a", "mode": "toggle", "tap": true },
+            { "label": "Droite", "action": "spaceship_salvage/v_salvage_toggle_fire_right", "keys": "ralt+d", "mode": "toggle", "tap": true },
+            { "label": "Fracture", "action": "spaceship_salvage/v_salvage_toggle_fire_fracture", "keys": "ralt+w", "mode": "toggle", "tap": true },
+            { "label": "Désintégration", "action": "spaceship_salvage/v_salvage_toggle_fire_disintegrate", "keys": "ralt+s", "mode": "toggle", "tap": true }
+          ]
+        },
+        {
+          "name": "Sélection", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "Toutes", "action": "spaceship_salvage/v_salvage_focus_all_heads", "keys": "lalt+s" },
+            { "label": "Gauche", "action": "spaceship_salvage/v_salvage_focus_left", "keys": "lalt+a" },
+            { "label": "Droite", "action": "spaceship_salvage/v_salvage_focus_right", "keys": "lalt+d" },
+            { "label": "Fracture", "action": "spaceship_salvage/v_salvage_focus_fracture", "keys": "lalt+w" }
+          ]
+        },
+        {
+          "name": "Rayon", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "Cardan", "action": "spaceship_salvage/v_salvage_toggle_gimbal_mode", "keys": "g" },
+            { "label": "Recentrer cardan", "action": "spaceship_salvage/v_salvage_reset_gimbal", "keys": "lalt+g" },
+            { "label": "Espacement +", "action": "spaceship_salvage/v_salvage_increase_beam_spacing", "keys": "rshift+f6" },
+            { "label": "Espacement −", "action": "spaceship_salvage/v_salvage_decrease_beam_spacing", "keys": "rshift+f7" },
+            { "label": "Axe du rayon", "action": "spaceship_salvage/v_salvage_toggle_beam_spacing_axis", "keys": "lalt+mouse2", "wide": true }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Journal",
+      "special": "journal",
+      "groups": [
+        {
+          "name": "Invitations et notifications",
+          "buttons": [
+            { "label": "Accepter", "action": "ui_notification/ui_notification_accept", "keys": "lbracket", "color": "accent" },
+            { "label": "Refuser", "action": "ui_notification/ui_notification_decline", "keys": "rbracket" },
+            { "label": "Ignorer", "action": "ui_notification/ui_notification_ignore", "keys": "rbracket" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Caméra",
+      "groups": [
+        {
+          "name": "Capture d'écran",
+          "buttons": [
+            { "label": "Impr. écran", "keys": "printscreen", "mode": "tap", "color": "accent" }
+          ]
+        },
+        {
+          "name": "Charger une vue",
+          "buttons": [
+            { "label": "Vue 1", "keys": "f4+np1", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 2", "keys": "f4+np2", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 3", "keys": "f4+np3", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 4", "keys": "f4+np4", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 5", "keys": "f4+np5", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 6", "keys": "f4+np6", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 7", "keys": "f4+np7", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 8", "keys": "f4+np8", "mode": "tap", "ms": 150, "color": "accent" },
+            { "label": "Vue 9", "keys": "f4+np9", "mode": "tap", "ms": 150, "color": "accent" }
+          ]
+        },
+        {
+          "name": "Sauvegarder une vue",
+          "buttons": [
+            { "label": "Sauver 1", "keys": "f4+np1", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 2", "keys": "f4+np2", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 3", "keys": "f4+np3", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 4", "keys": "f4+np4", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 5", "keys": "f4+np5", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 6", "keys": "f4+np6", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 7", "keys": "f4+np7", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 8", "keys": "f4+np8", "mode": "long", "ms": 1500 },
+            { "label": "Sauver 9", "keys": "f4+np9", "mode": "long", "ms": 1500 },
+            { "label": "Supprimer la vue", "keys": "f4+np0", "mode": "tap", "ms": 150, "color": "danger", "confirm": true }
+          ]
+        },
+        {
+          "name": "Déplacer la caméra (maintenir)",
+          "buttons": [
+            { "label": "Gauche (X −)", "keys": "f4+left" },
+            { "label": "Droite (X +)", "keys": "f4+right" },
+            { "label": "Avant (Y +)", "keys": "f4+up" },
+            { "label": "Arrière (Y −)", "keys": "f4+down" },
+            { "label": "Haut (Z +)", "keys": "f4+pgup" },
+            { "label": "Bas (Z −)", "keys": "f4+pgdn" }
+          ]
+        },
+        {
+          "name": "Optique (maintenir)",
+          "buttons": [
+            { "label": "Champ de vision +", "keys": "f4+npplus" },
+            { "label": "Champ de vision −", "keys": "f4+npminus" },
+            { "label": "Profondeur de champ +", "keys": "f4+home" },
+            { "label": "Profondeur de champ −", "keys": "f4+end" },
+            { "label": "Réinitialiser la vue", "keys": "f4+npmultiply", "mode": "tap", "ms": 150, "color": "warn" }
+          ]
+        },
+        {
+          "name": "Modificateurs (maintenir, puis bouger la souris)",
+          "buttons": [
+            { "label": "F4", "keys": "f4" },
+            { "label": "Z", "keys": "z" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "VR",
+      "groups": [
+        {
+          "name": "Réalité virtuelle (expérimental)",
+          "buttons": [
+            { "label": "VR ON / OFF", "keys": "npdivide", "mode": "toggle", "color": "accent" },
+            { "label": "Recentrer", "keys": "np5" },
+            { "label": "Mode théâtre", "keys": "lalt+np5", "mode": "toggle" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Emotes",
+      "groups": [
+        {
+          "name": "Un appui",
+          "buttons": [
+            { "label": "Au garde-à-vous", "keys": "rctrl+np1", "mode": "tap" },
+            { "label": "Approuver", "keys": "rctrl+np2", "mode": "tap" },
+            { "label": "Provocation", "keys": "rctrl+np3", "mode": "tap" },
+            { "label": "Encourager", "keys": "rctrl+np5", "mode": "tap" },
+            { "label": "Se vanter", "keys": "rctrl+np6", "mode": "tap" },
+            { "label": "Coucou", "keys": "rctrl+np8", "mode": "tap" },
+            { "label": "Siffler", "keys": "rctrl+np9", "mode": "tap" },
+            { "label": "Pointer", "keys": "rctrl+np0", "mode": "tap" },
+            { "label": "Rire", "keys": "rctrl+npplus", "mode": "tap" },
+            { "label": "Surpris", "keys": "rctrl+npminus", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Double frappe",
+          "buttons": [
+            { "label": "Saluer (2)", "keys": "rctrl+np1", "mode": "double" },
+            { "label": "Désapprouver", "keys": "rctrl+np2", "mode": "double" },
+            { "label": "Menacer", "keys": "rctrl+np3", "mode": "double" },
+            { "label": "Applaudir", "keys": "rctrl+np5", "mode": "double" },
+            { "label": "Muscle", "keys": "rctrl+np6", "mode": "double" },
+            { "label": "Saluer", "keys": "rctrl+np8", "mode": "double" },
+            { "label": "Flirter", "keys": "rctrl+np0", "mode": "double" },
+            { "label": "Pleurer", "keys": "rctrl+npplus", "mode": "double" },
+            { "label": "Viens", "keys": "rctrl+npminus", "mode": "double" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Perso",
+      "groups": [
+        {
+          "name": "AltGr + pavé numérique (libres)",
+          "buttons": [
+            { "label": "Perso 1", "keys": "ralt+np1" },
+            { "label": "Perso 2", "keys": "ralt+np2" },
+            { "label": "Perso 3", "keys": "ralt+np3" },
+            { "label": "Perso 4", "keys": "ralt+np4" },
+            { "label": "Perso 5", "keys": "ralt+np5" },
+            { "label": "Perso 6", "keys": "ralt+np6" },
+            { "label": "Perso 7", "keys": "ralt+np7" },
+            { "label": "Perso 8", "keys": "ralt+np8" },
+            { "label": "Perso 9", "keys": "ralt+np9" },
+            { "label": "Perso 10", "keys": "ralt+np0" },
+            { "label": "Perso 21", "keys": "ralt+npplus" },
+            { "label": "Perso 22", "keys": "ralt+npminus" },
+            { "label": "Perso 23", "keys": "ralt+npmultiply" },
+            { "label": "Perso 24", "keys": "ralt+npdivide" }
+          ]
+        },
+        {
+          "name": "Maj droite + pavé numérique (libres)",
+          "buttons": [
+            { "label": "Perso 11", "keys": "rshift+np1" },
+            { "label": "Perso 12", "keys": "rshift+np2" },
+            { "label": "Perso 13", "keys": "rshift+np3" },
+            { "label": "Perso 14", "keys": "rshift+np4" },
+            { "label": "Perso 15", "keys": "rshift+np5" },
+            { "label": "Perso 16", "keys": "rshift+np6" },
+            { "label": "Perso 17", "keys": "rshift+np7" },
+            { "label": "Perso 18", "keys": "rshift+np8" },
+            { "label": "Perso 19", "keys": "rshift+np9" },
+            { "label": "Perso 20", "keys": "rshift+np0" },
+            { "label": "Perso 25", "keys": "rshift+npplus" },
+            { "label": "Perso 26", "keys": "rshift+npminus" },
+            { "label": "Perso 27", "keys": "rshift+npmultiply" },
+            { "label": "Perso 28", "keys": "rshift+npdivide" }
+          ]
+        },
+        {
+          "name": "Ctrl droit (non pris par les emotes)",
+          "buttons": [
+            { "label": "Perso 29", "keys": "rctrl+np4" },
+            { "label": "Perso 30", "keys": "rctrl+np7" },
+            { "label": "Perso 31", "keys": "rctrl+npmultiply" },
+            { "label": "Perso 32", "keys": "rctrl+npdivide" }
+          ]
+        },
+        {
+          "name": "F9 / F10 (libérées par la poussée à la molette)",
+          "buttons": [
+            { "label": "Perso 33", "keys": "f9" },
+            { "label": "Perso 34", "keys": "f10" },
+            { "label": "Perso 35", "keys": "lalt+f9" },
+            { "label": "Perso 36", "keys": "lalt+f10" },
+            { "label": "Perso 37", "keys": "ralt+f9" },
+            { "label": "Perso 38", "keys": "ralt+f10" },
+            { "label": "Perso 39", "keys": "rctrl+f9" },
+            { "label": "Perso 40", "keys": "rctrl+f10" },
+            { "label": "Perso 41", "keys": "rshift+f9" },
+            { "label": "Perso 42", "keys": "rshift+f10" }
+          ]
+        }
+      ]
+    }
+  ]
+}

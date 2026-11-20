@@ -1,0 +1,5 @@
+# Propres à chaque installation : recréés au premier lancement
+token.txt
+cert.pfx
+# Textes du jeu (propriété de CIG) : générés chez chacun avec Extraire-raccourcis.bat
+raccourcis-jeu.json

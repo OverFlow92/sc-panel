@@ -1,0 +1,1359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0e13">
+<title>SC Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e13;
+    --panel: #111922;
+    --panel-2: #172330;
+    --line: #223244;
+    --text: #d7e3ee;
+    --muted: #6f8497;
+    --cyan: #3cc8f5;
+    --accent-rgb: 60, 200, 245;
+    --amber: #f5b53c;
+    --red: #f2564b;
+    --green: #45df8a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 700; letter-spacing: .12em; color: var(--cyan); white-space: nowrap; }
+  @media (max-width: 520px) { .brand { display: none; } }
+  nav { display: flex; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button, .tool {
+    font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .06em;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 14px; white-space: nowrap; cursor: pointer;
+  }
+  nav button.active, .tool.active { color: var(--cyan); border-color: var(--cyan); background: rgba(var(--accent-rgb), .08); }
+  .status { display: flex; align-items: center; gap: 6px; }
+  .tool { padding: 8px 10px; }
+  .tool.warn { color: var(--amber); border-color: var(--amber); }
+  .tool.override { color: var(--red); border-color: var(--red); }
+  .tool.override.on { color: #fff; background: var(--red); box-shadow: 0 0 10px rgba(242, 86, 75, .6); }
+  .tool .short { display: none; }
+  .phone .tool .full { display: none; }
+  .phone .tool .short { display: inline; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .infobar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+    padding: 7px 12px; background: #0d141c; border-bottom: 1px solid var(--line); font-size: 15px;
+  }
+  .infobar:empty { display: none; }
+  .chip {
+    font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px; border: 1px solid currentColor;
+  }
+  .chip.ok { color: var(--green); }
+  .chip.info { color: var(--cyan); }
+  .chip.warn { color: var(--amber); }
+  .field b { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+  .field i, .notice i { font-style: normal; font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .notice { color: var(--muted); flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  main { flex: 1; overflow-y: auto; padding: 12px; }
+  .page { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-content: start; }
+  .page[hidden] { display: none; }
+  .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .group h2 {
+    margin: 0 0 8px; font-size: 12px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+
+  .btn {
+    position: relative; min-height: 78px; padding: 8px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    font: inherit; color: var(--text); text-align: center; cursor: pointer;
+    background: linear-gradient(var(--panel-2), #0f1820);
+    border: 1px solid var(--line); border-radius: 8px;
+    touch-action: none; transition: transform .06s, background .06s, box-shadow .06s;
+  }
+  .btn .label { font-size: 17px; font-weight: 600; line-height: 1.1; }
+  .btn .keys { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); text-transform: uppercase; }
+  .btn.accent { border-color: rgba(var(--accent-rgb), .55); }
+  .btn.warn { border-color: rgba(245, 181, 60, .55); }
+  .btn.danger { border-color: rgba(242, 86, 75, .6); }
+  .btn.pressed { transform: scale(.97); background: #1f3243; box-shadow: inset 0 0 18px rgba(var(--accent-rgb), .35); }
+  .btn.warn.pressed { box-shadow: inset 0 0 18px rgba(245, 181, 60, .4); }
+  .btn.danger.pressed { box-shadow: inset 0 0 18px rgba(242, 86, 75, .5); }
+  .btn.armed { animation: armed .5s ease-in-out infinite alternate; }
+  .btn.armed .keys::after { content: " · confirmer"; color: var(--red); }
+  @keyframes armed { to { background: rgba(242, 86, 75, .25); border-color: var(--red); } }
+
+  .btn.unbound { border-style: dashed; border-color: var(--amber); }
+  .btn.unbound::after { content: "!"; position: absolute; top: 4px; left: 8px; font-weight: 700; color: var(--amber); }
+  .led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; }
+  .btn.on .led { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  .message { color: var(--muted); padding: 24px; text-align: center; }
+  .journal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; }
+  .journal .jside { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .jstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .jstat { padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+  .jstat b { display: block; font-size: 22px; line-height: 1.1; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jstat span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .jlog { display: flex; flex-direction: column; min-height: 0; }
+  .jlist { flex: 1; min-height: 0; max-height: 70vh; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+  .jlist li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 6px; border-left: 3px solid var(--kc, var(--line)); border-bottom: 1px solid var(--line); font-size: 15px; }
+  .jlist time { font: 12px "Share Tech Mono", ui-monospace, Consolas, monospace; color: var(--muted); }
+  .jlist .empty { display: block; border-left: 0; color: var(--muted); }
+  .jlist [data-kind="mission"] { --kc: var(--cyan); }
+  .jlist [data-kind="argent"] { --kc: var(--green); }
+  .jlist [data-kind="achat"] { --kc: var(--amber); }
+  .jlist [data-kind="groupe"] { --kc: #b48cff; }
+  .jlist [data-kind="sante"] { --kc: var(--red); }
+  .jlist [data-kind="quantique"] { --kc: #7fe7ff; }
+  .jlist [data-kind="zone"] { --kc: var(--muted); }
+  .phone .journal { flex: 1; min-height: 0; gap: 6px; }
+  .phone .journal .jside { gap: 6px; }
+  .phone .journal .jside .group:last-child { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .phone .jlist { max-height: none; }
+  .phone .jlist li { font-size: 13px; padding: 3px 5px; }
+  .phone .jstat { padding: 3px 6px; }
+  .phone .jstat b { font-size: 17px; }
+  .phone .jstat span { font-size: 10px; }
+  @media (orientation: portrait) { .journal { grid-template-columns: minmax(0, 1fr); } }
+  #catalog { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
+  #catalog[hidden] { display: none; }
+  .cat-head { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #cat-q { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 17px; color: var(--text); background: var(--bg); border: 1px solid var(--cyan); border-radius: 8px; }
+  .cat-info { padding: 6px 12px; font-size: 13px; color: var(--muted); }
+  #cat-list { flex: 1; min-height: 0; margin: 0; padding: 0 10px 10px; list-style: none; overflow-y: auto; }
+  #cat-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  #cat-list b { display: block; font-size: 16px; font-weight: 600; }
+  #cat-list small { display: block; font-size: 12px; color: var(--muted); }
+  #cat-list .key { color: var(--cyan); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  #cat-list .none { color: var(--amber); }
+  #cat-list .used { color: var(--green); }
+  #cat-list .tool { min-width: 44px; padding: 8px 10px; }
+  #cat-list .fav.active { color: var(--amber); border-color: var(--amber); }
+  #modules-menu .wide-tool { width: 100%; text-align: center; }
+  #modules-menu { position: fixed; top: 56px; right: 12px; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--cyan); border-radius: 10px; }
+  #modules-menu[hidden] { display: none; }
+  #modules-menu .tool { min-width: 170px; text-align: left; }
+  #modules-menu h3 { margin: 4px 2px 0; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+  #modules-menu .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #modules-menu .themes .tool { min-width: 0; text-align: center; padding: 6px 8px; }
+  #modules-menu .themes .tool i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #2a1414; color: #ffd5d1; border: 1px solid var(--red); border-radius: 8px;
+    padding: 10px 16px; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+  .toast.info { background: #0f1a24; color: #e6eef5; border-color: var(--cyan); }
+
+  /* Téléphone : console en paysage, onglets à gauche. La tablette garde la disposition ci-dessus. */
+  nav button svg { display: none; }
+  #summary, #rotate { display: none; }
+  body.phone {
+    display: grid; height: 100dvh;
+    grid-template: "nav status" auto "nav rotate" auto "nav main" minmax(0, 1fr) / 92px minmax(0, 1fr);
+  }
+  .phone header { display: contents; }
+  .phone .brand { display: none; }
+  .phone nav {
+    grid-area: nav; flex-direction: column; gap: 1px; padding: 3px;
+    background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  .phone nav button {
+    flex: 1 0 auto; display: flex; align-items: center; gap: 5px; padding: 2px 6px;
+    font-size: 14px; letter-spacing: 0; text-align: left; border: 0; border-radius: 5px;
+  }
+  .phone nav button svg { display: block; width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .phone .status { grid-area: status; min-width: 0; padding: 5px 8px; background: #0d141c; border-bottom: 1px solid var(--line); }
+  .phone #summary {
+    display: block; flex: 1; min-width: 0; padding: 2px 0; text-align: left;
+    font: inherit; font-size: 15px; font-weight: 600; color: var(--muted);
+    background: none; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #summary b { font-weight: 700; }
+  #summary .ok { color: var(--green); }
+  #summary .warn { color: var(--amber); }
+  .phone .tool { padding: 5px 9px; font-size: 14px; }
+  .phone #info { grid-area: main; z-index: 5; align-self: start; max-height: 100%; overflow: auto; display: none; border-bottom-color: var(--cyan); }
+  .phone #info.open { display: flex; }
+  .phone #rotate { grid-area: rotate; padding: 4px 8px; font-size: 14px; text-align: center; color: var(--amber); background: #33270f; }
+  .phone main { grid-area: main; min-height: 0; padding: 6px; }
+  .phone .page:not([hidden]) { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+  .phone .group { padding: 6px; }
+  .phone .group h2 { margin-bottom: 5px; }
+  .phone .grid { gap: 5px; min-height: 0; }
+  .phone .grid.stretch { flex: 1; grid-auto-rows: minmax(0, 1fr); }
+  .phone .cols { flex: 1; min-height: 0; display: grid; gap: 6px; align-items: start; }
+  .phone .cols.fill { align-items: stretch; }
+  .phone .side { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+  .phone .stack { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .phone .stack > .group { display: flex; flex-direction: column; min-height: 0; }
+  .phone .side > * { flex: 1 1 0; min-height: 0; }
+  .phone .side > .row-title { flex: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .phone .opt { font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  .phone .opt.active { color: var(--cyan); border-color: var(--cyan); background: rgba(var(--accent-rgb), .1); }
+  .phone .opt.save.active { color: var(--amber); border-color: var(--amber); background: rgba(245, 181, 60, .12); }
+  .phone .btn { min-height: 0; min-width: 0; padding: 4px; gap: 0; }
+  .phone .btn .keys { display: none; }
+  .phone .btn .label { font-size: 15px; }
+  .phone .btn.big .label { font-size: 25px; }
+  .phone .btn .label { hyphens: auto; overflow-wrap: break-word; }
+  .phone .grid.dense .btn:not(.big) .label, .phone .btn.long .label { font-size: 13px; }
+  /* Tablette couchée : mêmes dispositions, texte plus grand. */
+  @media (min-height: 520px) and (min-width: 900px) {
+    .phone .btn .label { font-size: 19px; }
+    .phone .grid.dense .btn:not(.big) .label, .phone .btn.long .label { font-size: 16px; }
+    .phone .btn.big .label { font-size: 32px; }
+  }
+  /* Grand écran (PC) : onglets plus larges, infos du jeu affichées en permanence, noms de touches visibles. */
+  @media (min-width: 1200px) and (min-height: 700px) {
+    body.phone { grid-template: "nav status" auto "nav info" auto "nav main" minmax(0, 1fr) / 160px minmax(0, 1fr); }
+    .phone nav { gap: 4px; padding: 8px; }
+    .phone nav button { font-size: 18px; gap: 10px; padding: 4px 12px; }
+    .phone nav button svg { width: 20px; height: 20px; }
+    .phone .status { padding: 8px 14px; }
+    .phone #summary { font-size: 18px; }
+    .phone .tool { padding: 7px 13px; font-size: 16px; }
+    .phone .tool .full { display: inline; }
+    .phone .tool .short { display: none; }
+    .phone #info { display: flex; grid-area: info; z-index: auto; max-height: none; border-bottom-color: var(--line); }
+    .phone main { padding: 12px; }
+    .phone .page:not([hidden]), .phone .cols, .phone .stack { gap: 12px; }
+    .phone .group { padding: 10px; }
+    .phone .group h2 { margin-bottom: 8px; font-size: 14px; }
+    .phone .grid { gap: 8px; }
+    .phone .btn { padding: 6px; gap: 4px; }
+    .phone .btn .label { font-size: 22px; }
+    .phone .grid.dense .btn:not(.big) .label, .phone .btn.long .label { font-size: 18px; }
+    .phone .btn.big .label { font-size: 38px; }
+    .phone .btn .keys { display: block; font-size: 12px; }
+    .phone .led { top: 8px; right: 8px; }
+    .phone .btn.wide { height: 60px; }
+    body.phone { --row: 78px; --row-big: 130px; }
+  }
+  .phone .btn svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .phone .btn.saving { background: #33270f; border-color: var(--amber); }
+  .phone .led { top: 5px; right: 5px; }
+  .phone .wide { flex: none; height: 38px; }
+  /* Téléphone debout : onglets en barre défilante en bas, colonnes rangées en grille. */
+  @media (orientation: portrait) {
+    body.phone { grid-template: "status" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+    .phone nav {
+      flex-direction: row; gap: 2px; overflow-x: auto; overflow-y: hidden;
+      padding: 3px 3px calc(3px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line);
+    }
+    .phone nav button { flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 2px; min-width: 66px; padding: 6px 6px; font-size: 11px; text-align: center; }
+    .phone nav button svg { width: 19px; height: 19px; }
+    body.mfd.phone nav button.active { box-shadow: inset 0 -3px 0 var(--cyan); }
+    .phone .cols.fill[data-n="2"] { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: minmax(0, 1fr); }
+    .phone .cols.fill[data-n="3"], .phone .cols.fill[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: minmax(0, 1fr); }
+    .phone .btn .label { hyphens: manual; }
+    .phone .grid.generic { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .phone .journal { grid-template-rows: auto minmax(0, 1fr); }
+    .phone .journal .jside .group:last-child { flex: none; }
+    .phone .journal .jside .grid { flex: none; grid-auto-rows: 58px; }
+    .phone #auto, .phone #reset { display: none; }
+    .phone .cols.cam { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: 210px; overflow-y: auto; }
+  }
+
+  /* --- Style MFD : écran de cockpit (⚙ → Style). Suit la couleur du constructeur. --- */
+  body.mfd {
+    background-color: #04070a;
+    background-image: repeating-linear-gradient(0deg, rgba(var(--accent-rgb), .035) 0 1px, transparent 1px 3px);
+  }
+  body.mfd nav, body.mfd .status, body.mfd #info { background: rgba(4, 8, 12, .92); border-color: rgba(var(--accent-rgb), .3); }
+  body.mfd nav button { border-radius: 0; color: rgba(var(--accent-rgb), .55); letter-spacing: .08em; text-transform: uppercase; }
+  body.mfd nav button.active { color: var(--cyan); background: rgba(var(--accent-rgb), .12); box-shadow: inset 3px 0 0 var(--cyan); text-shadow: 0 0 8px rgba(var(--accent-rgb), .6); }
+  body.mfd .tool, body.mfd .opt { border-radius: 0; }
+  body.mfd #summary, body.mfd #info, body.mfd .btn .keys { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; letter-spacing: .04em; }
+  body.mfd .group {
+    position: relative; border-radius: 0;
+    background: rgba(var(--accent-rgb), .025); border: 1px solid rgba(var(--accent-rgb), .22);
+  }
+  body.mfd .group::before {
+    content: ""; position: absolute; inset: -1px; pointer-events: none;
+    --c: var(--cyan);
+    background:
+      linear-gradient(var(--c), var(--c)) left top / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) left top / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) right top / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) right top / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) left bottom / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) left bottom / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) right bottom / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) right bottom / 2px 14px no-repeat;
+  }
+  body.mfd .group h2 {
+    color: var(--cyan); letter-spacing: .22em; text-shadow: 0 0 6px rgba(var(--accent-rgb), .55);
+    padding-bottom: 3px; border-bottom: 1px solid rgba(var(--accent-rgb), .22);
+  }
+  body.mfd .group h2::before { content: "▸ "; }
+  body.mfd .btn {
+    border-radius: 0;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), .11), rgba(var(--accent-rgb), .03));
+    border: 1px solid rgba(var(--accent-rgb), .32);
+  }
+  body.mfd .btn .label { color: #e6f4fb; letter-spacing: .03em; text-shadow: 0 0 8px rgba(var(--accent-rgb), .35); }
+  body.mfd .btn.accent { border-color: var(--cyan); background: linear-gradient(180deg, rgba(var(--accent-rgb), .24), rgba(var(--accent-rgb), .08)); }
+  body.mfd .btn.accent .label { color: var(--cyan); text-shadow: 0 0 10px rgba(var(--accent-rgb), .7); }
+  body.mfd .btn.warn { background: linear-gradient(180deg, rgba(245, 181, 60, .14), rgba(245, 181, 60, .03)); }
+  body.mfd .btn.danger { background: linear-gradient(180deg, rgba(242, 86, 75, .16), rgba(242, 86, 75, .03)); }
+  body.mfd .btn.pressed { background: rgba(var(--accent-rgb), .38); box-shadow: none; }
+  body.mfd .btn.unbound { border-style: dashed; border-color: var(--amber); }
+  body.mfd .led { border-radius: 0; width: 16px; height: 4px; }
+  body.mfd .btn.on .led { box-shadow: 0 0 8px var(--green); }
+  body.mfd .btn .keys { color: rgba(var(--accent-rgb), .6); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand" id="title">SC PANEL</span>
+  <nav id="tabs"></nav>
+  <div class="status">
+    <span class="dot" id="dot" title="Connexion au PC"></span>
+    <button id="summary" title="Afficher le détail">Connexion…</button>
+    <button class="tool" id="auto" title="Changer d'onglet en montant ou en descendant du vaisseau" hidden>Auto</button>
+    <button class="tool override" id="override" title="Afficher tous les onglets (Minage, Recyclage...), même masqués" hidden><span class="full">Override command</span><span class="short">Override</span></button>
+    <button class="tool" id="modules" title="Onglets facultatifs et couleurs">⚙&#xFE0E;</button>
+    <button class="tool" id="reset" title="Éteindre tous les voyants">↺</button>
+    <button class="tool" id="awake" title="Garder l'écran allumé">☀&#xFE0E;</button>
+    <button class="tool" id="release" title="Relâcher toutes les touches">Relâcher</button>
+    <button class="tool" id="fullscreen" title="Plein écran">⛶</button>
+  </div>
+</header>
+<div id="rotate">Couche ton téléphone pour tout voir</div>
+<div class="infobar" id="info"></div>
+<main id="main"><div class="message">Chargement…</div></main>
+<div id="modules-menu" hidden></div>
+<div id="catalog" hidden>
+  <div class="cat-head">
+    <input id="cat-q" type="search" autocomplete="off" placeholder="Rechercher une action : train, bouclier, tourelle…">
+    <button class="tool" id="cat-close">Fermer</button>
+  </div>
+  <div class="cat-info" id="cat-info"></div>
+  <ol id="cat-list"></ol>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+const params = new URLSearchParams(location.search);
+
+// Disposition "console" (onglets à gauche, boutons qui remplissent l'écran) : téléphones, et tout écran
+// couché (tablette, PC), quels que soient le zoom et le plein écran. Un écran debout garde la disposition classique. ?vue=console ou ?vue=tablette force un choix,
+// ?vue=auto revient à la détection.
+const vueParam = params.get('vue');
+if (vueParam) store.set('sc-vue', vueParam === 'auto' ? '' : vueParam);
+const vueForced = store.get('sc-vue');
+const phoneMq = matchMedia(vueForced === 'console' ? 'all' : vueForced === 'tablette' ? 'not all'
+  : '(max-width: 600px), (max-height: 500px), (orientation: landscape)');
+
+let token = params.get('t') || store.get('sc-token') || '';
+if (params.get('t')) store.set('sc-token', token);
+
+// --- Envoi au PC ------------------------------------------------------------
+// Les requêtes partent l'une après l'autre : un "relâche" ne doit jamais doubler son "appui".
+let chain = Promise.resolve();
+let inflight = 0;
+
+function api(path, extra = {}, onJson = null) {
+  const q = new URLSearchParams({ t: token, ...extra });
+  inflight++;
+  chain = chain.then(async () => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2000);
+    try {
+      const r = await fetch(`/api/${path}?${q}`, { method: 'POST', signal: ctl.signal });
+      setOnline(r.status !== 403);
+      if (r.status === 403) askToken();
+      else if (!r.ok) toast(await r.text());
+      else if (onJson) onJson(await r.json());
+    } catch {
+      setOnline(false);
+    } finally {
+      clearTimeout(timer);
+      inflight--;
+    }
+  });
+}
+
+function setOnline(ok) {
+  const dot = document.getElementById('dot');
+  dot.className = 'dot ' + (ok ? 'on' : 'off');
+}
+
+let asking = false;
+function askToken() {
+  if (asking) return;
+  asking = true;
+  const t = prompt('Jeton du serveur (affiché dans la console du PC) :', token);
+  asking = false;
+  if (t) { token = t.trim(); store.set('sc-token', token); }
+}
+
+let toastTimer;
+function toast(text, kind = 'error') {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.toggle('info', kind === 'info');
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// Interrogation de l'état du jeu, qui sert aussi de battement : le serveur relâche tout
+// s'il n'a plus de nouvelles (tablette en veille, Wi-Fi coupé).
+setInterval(() => { if (!document.hidden && inflight === 0) api('state', {}, renderInfo); }, 1000);
+
+// --- Infos tirées du Game.log ------------------------------------------------
+const STATIONS = {
+  RR_HUR_LEO: 'Everus Harbor', RR_CRU_LEO: 'Seraphim Station', RR_ARC_LEO: 'Baijini Point', RR_MIC_LEO: 'Port Tressler',
+  RR_HUR_L1: 'HUR-L1 Green Glade', RR_HUR_L2: 'HUR-L2 Faithful Dream', RR_HUR_L3: 'HUR-L3 Thundering Express',
+  RR_HUR_L4: 'HUR-L4 Melodic Fields', RR_HUR_L5: 'HUR-L5 High Course',
+  RR_CRU_L1: 'CRU-L1 Ambitious Dream', RR_CRU_L4: 'CRU-L4 Shallow Fields', RR_CRU_L5: 'CRU-L5 Beautiful Glen',
+  RR_ARC_L1: 'ARC-L1 Wide Forest', RR_ARC_L2: 'ARC-L2 Lively Pathway', RR_ARC_L3: 'ARC-L3 Modern Express',
+  RR_ARC_L4: 'ARC-L4 Faint Glen', RR_ARC_L5: 'ARC-L5 Yellow Core',
+  RR_MIC_L1: 'MIC-L1 Shallow Frontier', RR_MIC_L2: 'MIC-L2 Long Forest', RR_MIC_L3: 'MIC-L3 Endless Odyssey',
+  RR_MIC_L4: 'MIC-L4 Red Crossroads', RR_MIC_L5: 'MIC-L5 Modern Icarus',
+};
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const words = s => s.replace(/([a-z])([A-Z])/g, '$1 $2');
+
+// Codes inconnus : on devine une forme lisible, le code brut reste visible au survol.
+function placeName(code) {
+  if (STATIONS[code]) return STATIONS[code];
+  let m;
+  if ((m = code.match(/^RR_JP_([A-Z][a-z]+)([A-Z][a-z]+)$/))) return `Portail vers ${m[2]} (${m[1]})`;
+  if ((m = code.match(/^RR_P(\d+)_(\w+)$/))) return `Pyro ${ROMAN[m[1]] || m[1]} · ${m[2]}`;
+  if ((m = code.match(/^([A-Za-z]+?)(\d*)_(.+)$/))) {
+    const where = m[1] + (m[2] ? ' ' + (ROMAN[m[2]] || m[2]) : '');
+    return `${words(m[3]).replace(/_/g, ' ')} · ${where}`;
+  }
+  return code.replace(/_/g, ' ');
+}
+
+function ago(at, now) {
+  if (!at) return '';
+  const min = Math.round((now - at) / 60000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `il y a ${h} h` : `il y a ${Math.floor(h / 24)} j`;
+}
+
+// --- Palettes par constructeur --------------------------------------------
+// Seule la couleur principale change : le rouge (danger), l'orange (à maintenir) et le vert des voyants restent fixes.
+const THEMES = {
+  RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d',
+  MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f',
+};
+// Début du nom du vaisseau tel que le bandeau l'affiche ("Anvil Terrapin Medic").
+const MAKER_PREFIX = [
+  ['roberts space', 'RSI'], ['rsi', 'RSI'], ['anvil', 'Anvil'], ['aegis', 'Aegis'], ['drake', 'Drake'],
+  ['misc', 'MISC'], ['origin', 'Origin'], ['crusader', 'Crusader'], ['argo', 'Argo'],
+];
+let themeChoice = store.get('sc-theme') || 'auto';
+let styleChoice = store.get('sc-style') || 'standard';
+document.body.classList.toggle('mfd', styleChoice === 'mfd');
+let shipTheme = 'RSI';
+
+function makerOf(ship) {
+  const s = (ship || '').trim().toLowerCase();
+  const hit = MAKER_PREFIX.find(([p]) => s === p || s.startsWith(p + ' ') || s.startsWith(p + '_'));
+  return hit ? hit[1] : null;
+}
+function applyTheme() {
+  const name = themeChoice === 'auto' ? shipTheme : themeChoice;
+  const hex = THEMES[name] || THEMES.RSI;
+  const n = parseInt(hex.slice(1), 16);
+  const root = document.documentElement.style;
+  root.setProperty('--cyan', hex);
+  root.setProperty('--accent-rgb', [n >> 16, (n >> 8) & 255, n & 255].join(', '));
+}
+function themeFromState(s) {
+  const next = (s.onBoard && makerOf(s.ship)) || 'RSI';
+  if (next === shipTheme) return;
+  shipTheme = next;
+  if (themeChoice === 'auto') applyTheme();
+}
+applyTheme();
+
+// Onglet automatique : on ne bascule qu'au moment où l'on monte ou descend,
+// pour ne jamais écraser un onglet choisi à la main entre-temps.
+let lastOnBoard;
+let autoTabs = store.get('sc-auto') !== 'off';
+
+function autoSwitch(s) {
+  const prev = lastOnBoard;
+  lastOnBoard = s.onBoard;
+  if (!autoTabs || prev === undefined || s.onBoard === null || s.onBoard === prev) return;
+  const target = s.onBoard ? autoRules.onBoard : autoRules.offBoard;
+  if (target && showPage(target)) toast(s.onBoard ? `À bord du ${s.ship} : onglet ${target}` : `Descendu du vaisseau : onglet ${target}`, 'info');
+}
+
+function setAuto(on) {
+  autoTabs = on;
+  store.set('sc-auto', on ? 'on' : 'off');
+  document.getElementById('auto').classList.toggle('active', on);
+}
+
+// Ligne d'état du téléphone : un tap dessus ouvre le détail.
+function renderSummary(s) {
+  const sum = document.getElementById('summary');
+  sum.innerHTML = '';
+  if (s.armistice !== null) {
+    const b = document.createElement('b');
+    b.textContent = s.armistice ? 'Armistice' : 'Hors armistice';
+    b.className = s.armistice ? 'ok' : 'warn';
+    sum.append(b);
+  }
+  const rest = [s.jurisdiction, s.onBoard && s.ship].filter(Boolean).join(' · ');
+  if (rest) sum.append((sum.childNodes.length ? ' · ' : '') + rest);
+  if (!sum.childNodes.length) sum.textContent = s.log ? 'Infos' : 'Journal introuvable';
+}
+
+function renderInfo(s) {
+  autoSwitch(s);
+  themeFromState(s);
+  renderJournal(s);
+  renderSummary(s);
+  const bar = document.getElementById('info');
+  bar.innerHTML = '';
+  const add = (cls, text, title) => {
+    const el = document.createElement('span');
+    el.className = cls;
+    el.textContent = text;
+    if (title) el.title = title;
+    bar.append(el);
+    return el;
+  };
+  const field = (label, value, at, title) => {
+    const el = add('field', '', title);
+    const b = document.createElement('b');
+    b.textContent = label;
+    const i = document.createElement('i');
+    i.textContent = ago(at, s.now);
+    el.append(b, value, i);
+  };
+
+  if (!s.log) { add('chip warn', 'Journal du jeu introuvable'); return; }
+  if (s.armistice !== null) add('chip ' + (s.armistice ? 'ok' : 'warn'), s.armistice ? 'Armistice' : 'Hors armistice');
+  if (s.monitored !== null) add('chip ' + (s.monitored ? 'info' : 'warn'), s.monitored ? 'Espace surveillé' : 'Hors surveillance');
+  if (s.onBoard && s.ship) field('À bord', `${s.ship} · ${s.shipOwner}`, s.shipAt);
+  if (s.location) field('Lieu', placeName(s.location), s.locationAt, s.location);
+  if (s.jurisdiction) field('Juridiction', s.jurisdiction, s.jurisdictionAt);
+  if (s.notice) {
+    const n = add('notice', s.notice);
+    const i = document.createElement('i');
+    i.textContent = ago(s.noticeAt, s.now);
+    n.append(i);
+  }
+}
+
+// --- Boutons ----------------------------------------------------------------
+const cancels = new Set();
+const toggles = new Set();
+
+const KEY_NAMES = {
+  lalt: 'L-Alt', ralt: 'AltGr', lctrl: 'L-Ctrl', rctrl: 'R-Ctrl', lshift: 'L-Maj', rshift: 'R-Maj',
+  mouse1: 'Clic G', mouse2: 'Clic D', mouse3: 'Clic M', backspace: 'Retour', space: 'Espace',
+  scrolllock: 'Arrêt défil.', npequals: 'Num =', abntc2: 'ABNT C2',
+  npplus: 'Num +', npminus: 'Num −', npmultiply: 'Num *', npdivide: 'Num /', npenter: 'Num Entrée', npperiod: 'Num .',
+};
+function prettyKeys(combo) {
+  return combo.split('+').map(k => {
+    k = k.trim().toLowerCase();
+    if (KEY_NAMES[k]) return KEY_NAMES[k];
+    if (/^np\d$/.test(k)) return 'Num ' + k.slice(2);
+    return k.toUpperCase();
+  }).join(' + ');
+}
+
+// --- Raccourcis du jeu ------------------------------------------------------
+// Un bouton peut désigner une action du jeu ("action": "v_flightready" ou "spaceship_general/v_flightready").
+// Sa touche vient alors de tes réglages perso (actionmaps.xml), sinon des raccourcis par défaut
+// (raccourcis-jeu.json). "keys" sert de secours : touche à assigner dans le jeu si l'action n'en a pas.
+const SERVER_KEYS = new Set(('esc minus equals backspace tab lbracket rbracket enter lctrl semicolon apostrophe grave lshift backslash '
+  + 'comma period slash rshift npmultiply lalt space capslock npminus npplus npperiod npenter rctrl npdivide ralt home up pgup left '
+  + 'right end down pgdn insert delete printscreen scrolllock mouse1 mouse2 mouse3').split(' '));
+const keyOk = combo => combo.split('+').every(k => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k) || /^f([1-9]|1\d|2[0-4])$/.test(k));
+const SC_MODS = ['lalt', 'ralt', 'lctrl', 'rctrl', 'lshift', 'rshift'];
+const SC_ALIAS = { np_add: 'npplus', np_subtract: 'npminus', np_multiply: 'npmultiply', np_divide: 'npdivide', np_period: 'npperiod', np_enter: 'npenter', print: 'printscreen', pgdown: 'pgdn', escape: 'esc' };
+function scKey(input) {
+  const s = (input || '').trim().toLowerCase().replace(/^(kb|mo)\d+_/, '');
+  if (!s) return null;
+  const parts = s.split('+').map(x => SC_ALIAS[x] || x.replace(/^np_(\d)$/, 'np$1'));
+  return [...parts.filter(x => SC_MODS.includes(x)).sort(), ...parts.filter(x => !SC_MODS.includes(x))].join('+');
+}
+
+let gameDefaults = null, gameCustomXml = null;
+function parseCustom(customXml) {
+  const custom = {};
+  if (customXml) {
+    const doc = new DOMParser().parseFromString(customXml, 'application/xml');
+    for (const map of doc.querySelectorAll('actionmap')) for (const a of map.querySelectorAll('action')) {
+      const rebinds = [...a.querySelectorAll('rebind')].filter(r => /^(kb|mo)\d+_/.test(r.getAttribute('input') || ''));
+      if (!rebinds.length) continue;
+      custom[map.getAttribute('name') + '/' + a.getAttribute('name')] = {
+        keys: rebinds.map(r => scKey(r.getAttribute('input'))).filter(Boolean),
+        mode: rebinds[0].getAttribute('activationMode') || '',
+      };
+    }
+  }
+  return custom;
+}
+
+function applyBinds(layout, defaults, customXml) {
+  const actions = (defaults && defaults.actions) || {};
+  const modes = (defaults && defaults.activationModes) || {};
+  const custom = parseCustom(customXml);
+  const ids = name => name.includes('/') ? [name]
+    : [...new Set([...Object.keys(custom), ...Object.keys(actions)].filter(k => k.endsWith('/' + name)))];
+  const report = { withAction: 0, unbound: [], missing: [] };
+  for (const p of layout.pages) for (const g of p.groups) for (const def of g.buttons) {
+    if (!def.action) continue;
+    report.withAction++;
+    if (!defaults) continue;
+    const list = ids(def.action);
+    const info = list.map(id => actions[id]).find(Boolean);
+    const mine = list.map(id => custom[id]).find(Boolean);
+    const source = mine || list.map(id => actions[id]).find(a => a && a.keys.length);
+    const key = source && source.keys.find(keyOk);
+    if (info && info.label) def.gameLabel = info.label;
+    if (key) def.keys = key;
+    else if (def.keys) { def.unbound = true; report.unbound.push(def.label); }
+    else { def.missing = true; report.missing.push(def.label); }
+    // Type d'appui attendu par le jeu, sauf si layout.json en impose un.
+    const mode = (mine && mine.mode) || (info && info.mode) || '';
+    const brief = mode === 'tap' || mode === 'tap_quicker';
+    if (!def.mode) {
+      if (brief) def.mode = 'tap';
+      else if (mode.startsWith('delayed_press') || mode.startsWith('delayed_hold')) {
+        const t = Number((modes[mode] || {}).pressTriggerThreshold) || 0.5;
+        def.mode = 'long';
+        def.ms = def.ms || Math.round(t * 1000) + 300;
+      } else if (mode.startsWith('double_tap')) def.mode = 'double';
+    } else if (def.mode === 'toggle' && brief && def.tap === undefined) def.tap = true;
+  }
+  return report;
+}
+
+function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+
+const ARROWS = {
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+const svg = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+
+// opts (téléphone) : label ou icon à la place du nom, big, color, onFire appelé à l'envoi.
+function makeButton(def, opts = {}) {
+  const mode = def.mode || 'momentary';
+  const el = document.createElement('button');
+  el.className = 'btn ' + (opts.color !== undefined ? opts.color : def.color || '') + (opts.big ? ' big' : '');
+  const label = document.createElement('span');
+  label.className = 'label';
+  if (opts.icon) { label.innerHTML = svg(ARROWS[opts.icon]); el.setAttribute('aria-label', def.label); }
+  else label.textContent = opts.label || def.label;
+  const keys = document.createElement('span');
+  keys.className = 'keys';
+  const suffix = { long: ` · maintien ${(def.ms || 800) / 1000} s`, double: ' × 2' }[mode] || '';
+  keys.textContent = def.missing ? 'non assigné dans le jeu' : prettyKeys(def.keys) + suffix + (def.unbound ? ' · à assigner' : '');
+  if (def.unbound || def.missing) el.classList.add('unbound');
+  if (def.gameLabel) el.title = def.gameLabel + (def.unbound || def.missing ? ' : à assigner dans les options du jeu' : '');
+  // "tap": true sur un bouton toggle : appui bref (le jeu attend un relâchement en moins de 0,25 s), voyant conservé.
+  const brief = mode === 'tap' || (mode === 'toggle' && def.tap === true);
+  // Ces modes envoient une séquence complète au premier contact, quelle que soit la durée de l'appui.
+  const oneShot = brief || mode === 'long' || mode === 'double';
+  el.append(label, keys);
+  if (mode === 'toggle') {
+    const led = document.createElement('span');
+    led.className = 'led';
+    el.append(led);
+    toggles.add(el);
+  }
+
+  let down = false;
+  let armTimer = null;
+  const disarm = () => { clearTimeout(armTimer); el.classList.remove('armed'); };
+
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    // Boutons dangereux : un premier appui arme, le second (dans les 3 s) envoie.
+    if (def.confirm && !el.classList.contains('armed')) {
+      el.classList.add('armed');
+      if (phoneMq.matches) toast('Appuie encore pour confirmer', 'info');
+      buzz();
+      armTimer = setTimeout(disarm, 3000);
+      return;
+    }
+    disarm();
+    if (def.missing) { toast('Pas de touche pour « ' + (def.gameLabel || def.label) + ' » : assigne-la dans le jeu', 'info'); return; }
+    el.setPointerCapture(e.pointerId);
+    down = true;
+    el.classList.add('pressed');
+    buzz();
+    const timing = (lastLayout && lastLayout.layerPress) || {};
+    if (brief) api('key', { a: 'press', k: def.keys, ms: def.ms || 60, ...timing });
+    else if (mode === 'long') api('key', { a: 'press', k: def.keys, ms: def.ms || 800, ...timing });
+    else if (mode === 'double') api('key', { a: 'double', k: def.keys });
+    else { api('key', { a: 'down', k: def.keys }); cancels.add(cancel); }
+    if (opts.onFire) opts.onFire();
+  });
+
+  // Relâche locale sans rien envoyer (le serveur est prévenu par /api/release).
+  function cancel() { down = false; el.classList.remove('pressed'); cancels.delete(cancel); }
+
+  const end = () => {
+    if (!down) return;
+    cancel();
+    if (!oneShot) api('key', { a: 'up', k: def.keys });
+    if (mode === 'toggle') el.classList.toggle('on');
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+  return el;
+}
+
+function releaseAll() {
+  for (const c of [...cancels]) c();
+  api('release');
+}
+
+// --- Téléphone : pages en colonnes -------------------------------------------
+const NAV_ICONS = {
+  'Vol': '<path d="M12 3l3 9 6 4v2l-6-2-1 4 2 1v1l-4-1-4 1v-1l2-1-1-4-6 2v-2l6-4z"/>',
+  'Énergie': '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  'MFD': '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M7 21h10M12 17v4M7 8h4M7 12h7"/>',
+  'Favoris': '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  'Journal': '<path d="M6 3h11l3 3v15H6z"/><path d="M9 9h8M9 13h8M9 17h5"/>',
+  'Combat': '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  'Urgence': '<path d="M12 4L3 20h18zM12 10v4M12 17v.5"/>',
+  'Minage': '<path d="M4 20l9-9M14 4c3 0 6 3 6 6l-3-1-4-4zM11 13l-2-2"/>',
+  'Recyclage': '<path d="M7 7l3-4 3 4M17 12l2 4-5 1M7 17l-4-1 2-5"/><path d="M10 3l-4 7M19 16H11M5 11l4 6"/>',
+  'Caméra': '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  'VR': '<rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8.5" cy="12" r="1.8"/><circle cx="15.5" cy="12" r="1.8"/>',
+  'Emotes': '<circle cx="12" cy="12" r="9"/><path d="M9 10v.5M15 10v.5M8 15c2.5 2.5 5.5 2.5 8 0"/>',
+  'Perso': '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/>',
+};
+
+function node(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+function gridOf(cols, ...buttons) {
+  const g = node('div', 'grid stretch');
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  g.append(...buttons);
+  return g;
+}
+
+// Une colonne par système, avec le même ordre de haut en bas : max, +, −, min.
+function buildEnergy(p, page) {
+  const systems = p.groups.filter(g => g.buttons.length === 4);
+  const reset = p.groups.find(g => g.buttons.length === 1);
+  if (systems.length !== 3 || !reset) return false;
+  const cols = node('div', 'cols fill');
+  cols.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+  for (const g of systems) {
+    const [minus, min, plus, max] = g.buttons;
+    const col = node('div', 'side');
+    col.append(node('div', 'row-title', g.name));
+    for (const b of [max, plus, minus, min]) {
+      col.append(makeButton(b, { label: b.label.replace(g.name + ' ', ''), big: b === plus || b === minus }));
+    }
+    cols.append(col);
+  }
+  const r = makeButton(reset.buttons[0]);
+  r.classList.add('wide');
+  page.append(cols, r);
+  return true;
+}
+
+function buildCamera(p, page) {
+  const all = p.groups.flatMap(g => g.buttons);
+  const find = (keys, mode) => all.find(b => b.keys === keys && (!mode || b.mode === mode));
+  const needed = ['printscreen', 'f4+np0', 'f4+pgup', 'f4+pgdn', 'f4+up', 'f4+down', 'f4+left', 'f4+right', 'f4+npmultiply', 'f4', 'z', 'f4+npplus', 'f4+npminus', 'f4+home', 'f4+end'];
+  const views = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  if (needed.some(k => !find(k)) || views.some(n => !find('f4+np' + n, 'tap') || !find('f4+np' + n, 'long'))) return false;
+
+  // Pavé affiché à l'ouverture de l'onglet, et après chaque sauvegarde.
+  const DEFAULT_PANEL = 'optics';
+  let panel = DEFAULT_PANEL;
+  const cols = node('div', 'cols fill cam');
+  cols.style.gridTemplateColumns = '1.15fr 1fr .8fr';
+  const left = node('div', 'side');
+  const side = node('div', 'side');
+
+  function option(id, text, cls) {
+    const b = node('button', 'opt ' + (cls || ''), text);
+    b.dataset.panel = id;
+    b.addEventListener('click', () => setPanel(id));
+    return b;
+  }
+  function setPanel(id) {
+    // Un bouton maintenu va disparaître de l'écran : le PC doit relâcher sa touche.
+    if (cancels.size) releaseAll();
+    panel = id;
+    side.querySelectorAll('.opt').forEach(b => b.classList.toggle('active', b.dataset.panel === id));
+    left.innerHTML = '';
+    if (id === 'optics') {
+      left.append(gridOf(2,
+        makeButton(find('f4+npplus'), { label: 'Champ de vision +' }), makeButton(find('f4+npminus'), { label: 'Champ de vision −' }),
+        makeButton(find('f4+home'), { label: 'Profondeur +' }), makeButton(find('f4+end'), { label: 'Profondeur −' }),
+      ));
+      return;
+    }
+    const saving = id === 'save';
+    left.append(gridOf(3, ...views.map(n => makeButton(find('f4+np' + n, saving ? 'long' : 'tap'), {
+      label: String(n), big: true, color: saving ? 'warn saving' : 'accent',
+      // Après une sauvegarde, on quitte Sauver pour ne pas écraser une vue par erreur.
+      onFire: saving ? () => { toast(`Sauvegarde de la vue ${n} envoyée`, 'info'); setTimeout(() => { if (panel === 'save') setPanel(DEFAULT_PANEL); }, 300); } : null,
+    }))));
+  }
+
+  side.append(
+    option('load', 'Charger'), option('save', 'Sauver', 'save'), option('optics', 'Optique'),
+    makeButton(find('printscreen')), makeButton(find('f4+np0'), { label: 'Supprimer' }),
+  );
+  cols.append(left, gridOf(3,
+    makeButton(find('f4+pgup'), { label: 'Haut' }), makeButton(find('f4+up'), { icon: 'up' }), makeButton(find('f4+pgdn'), { label: 'Bas' }),
+    makeButton(find('f4+left'), { icon: 'left' }), makeButton(find('f4+npmultiply'), { label: 'Réinit.' }), makeButton(find('f4+right'), { icon: 'right' }),
+    makeButton(find('f4')), makeButton(find('f4+down'), { icon: 'down' }), makeButton(find('z')),
+  ), side);
+  page.append(cols);
+  setPanel(DEFAULT_PANEL);
+  return true;
+}
+
+// Groupes rangés en colonnes ("column" dans layout.json) : plusieurs groupes peuvent partager
+// une colonne, et les boutons s'étirent pour remplir l'écran sans défilement.
+function buildColumns(p, page) {
+  const numbers = [...new Set(p.groups.map(g => g.column || 1))].sort((a, b) => a - b);
+  const cols = node('div', 'cols fill');
+  cols.dataset.n = numbers.length;
+  cols.style.gridTemplateColumns = numbers.map(n => {
+    const widest = Math.max(...p.groups.filter(g => (g.column || 1) === n).map(g => g.grid || 1));
+    return `minmax(0, ${widest > 1 ? 1.55 : 1}fr)`;
+  }).join(' ');
+  for (const n of numbers) {
+    const stack = node('div', 'stack');
+    for (const g of p.groups.filter(g => (g.column || 1) === n)) {
+      const per = g.grid || 1;
+      const cells = g.buttons.reduce((sum, b) => sum + (b.wide ? per : 1), 0);
+      const box = node('div', 'group');
+      box.style.flex = String(Math.ceil(cells / per));
+      box.append(node('h2', '', g.name.split(' (')[0]));
+      const grid = node('div', 'grid stretch' + (per > 1 ? ' dense' : ''));
+      grid.style.gridTemplateColumns = `repeat(${per}, minmax(0, 1fr))`;
+      for (const b of g.buttons) {
+        const el = makeButton(b, { big: b.big });
+        if (b.wide) el.style.gridColumn = `span ${per}`;
+        if (!b.big && b.label.length > 12) el.classList.add('long');
+        grid.append(el);
+      }
+      box.append(grid);
+      stack.append(box);
+    }
+    cols.append(stack);
+  }
+  page.append(cols);
+}
+
+// --- Favoris (étoiles du catalogue, mémorisées sur chaque appareil) -----------
+const DANGER_ACTIONS = /v_self_destruct|v_eject|v_emergency_exit|jettison/;
+let favorites = [];
+try { favorites = JSON.parse(store.get('sc-favs') || '[]'); } catch (e) { favorites = []; }
+const humanName = id => id.split('/').pop().replace(/^(v_|ui_|pl_|pc_)/, '').replace(/_/g, ' ');
+const cleanLabel = (label, id) => (label || humanName(id)).replace(/\\n/g, ' ').replace(/\s*\((appuyer|maintenir)\)/gi, '').trim();
+// Une action sans touche dans le jeu reçoit une combinaison libre, mémorisée, à assigner dans les options du jeu.
+const FAV_POOL = ['ralt+f1', 'ralt+f2', 'ralt+f3', 'ralt+f4', 'ralt+f5', 'ralt+f6', 'ralt+f7', 'ralt+f8', 'ralt+f11', 'ralt+f12',
+  'lalt+f1', 'lalt+f2', 'lalt+f3', 'lalt+f4', 'lalt+f8', 'lalt+f11', 'lalt+f12',
+  'rctrl+npperiod', 'rctrl+npenter', 'ralt+npperiod', 'ralt+npenter', 'rshift+npperiod', 'rshift+npenter'];
+let favKeys = {};
+try { favKeys = JSON.parse(store.get('sc-fav-keys') || '{}'); } catch (e) { favKeys = {}; }
+function fallbackKey(id) {
+  const actions = (gameDefaults && gameDefaults.actions) || {};
+  const custom = parseCustom(gameCustomXml);
+  const own = (custom[id] || actions[id] || { keys: [] }).keys.find(keyOk);
+  if (own) return null;
+  if (favKeys[id]) return favKeys[id];
+  const taken = new Set(Object.values(favKeys));
+  for (const a of Object.values(actions)) a.keys.forEach(k => taken.add(k));
+  for (const c of Object.values(custom)) c.keys.forEach(k => taken.add(k));
+  for (const p of lastLayout.pages) for (const g of p.groups) for (const b of g.buttons) if (b.keys) taken.add(b.keys);
+  const free = FAV_POOL.find(k => !taken.has(k));
+  if (!free) return null;
+  favKeys[id] = free;
+  store.set('sc-fav-keys', JSON.stringify(favKeys));
+  return free;
+}
+function favoritesPage() {
+  if (!favorites.length) return [];
+  const buttons = favorites.map(id => {
+    const info = (gameDefaults && gameDefaults.actions[id]) || {};
+    const def = { label: cleanLabel(info.label, id), action: id };
+    const spare = gameDefaults ? fallbackKey(id) : null;
+    if (spare) def.keys = spare;
+    // Actions dangereuses : deux appuis, et la touche ne reste enfoncée que tant que le doigt est posé.
+    if (DANGER_ACTIONS.test(id)) Object.assign(def, { color: 'danger', confirm: true, mode: 'momentary' });
+    return def;
+  });
+  const page = { name: 'Favoris', groups: [{ name: 'Mes boutons', buttons }] };
+  applyBinds({ pages: [page] }, gameDefaults, gameCustomXml);
+  return [page];
+}
+
+// --- Catalogue de toutes les actions du jeu ------------------------------------
+const MODE_TEXT = { tap: 'appui bref', tap_quicker: 'appui bref', press: 'appui', hold: 'maintenir', hold_no_retrigger: 'maintenir',
+  delayed_press: 'appui long', delayed_press_medium: 'appui long', delayed_press_long: 'appui très long', double_tap: 'double appui',
+  smart_toggle: 'appui ou maintien', hold_toggle: 'maintien ou bascule', delayed_hold: 'maintenir', delayed_hold_long: 'maintenir longtemps' };
+const fold = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let catalogEntries = null;
+const SYNONYMS = {
+  train: ['atterrissage', 'landing'], vtol: ['adav'], qt: ['quantique', 'quantum'], quantum: ['quantique'],
+  moteur: ['propulseur'], moteurs: ['propulseurs'], tourelle: ['turret'], tourelles: ['tourelle', 'turret'],
+  porte: ['door'], portes: ['door'], minage: ['mining', 'extraction'], recyclage: ['salvage', 'recuperation'],
+  invitation: ['notification'], distance: ['remote'],
+};
+function catalog() {
+  if (catalogEntries) return catalogEntries;
+  const actions = (gameDefaults && gameDefaults.actions) || {};
+  const custom = parseCustom(gameCustomXml);
+  const used = new Set();
+  for (const p of lastLayout.pages) for (const g of p.groups) for (const b of g.buttons) if (b.action) used.add(b.action.includes('/') ? b.action : b.action);
+  catalogEntries = Object.keys(actions).filter(id => !/^(debug|spectator|stopwatch)/.test(id)).map(id => {
+    const a = actions[id];
+    const mine = custom[id];
+    const keys = mine ? mine.keys : a.keys;
+    const key = keys.find(keyOk);
+    const label = cleanLabel(a.label, id);
+    return {
+      id, label, group: a.group || id.split('/')[0], mode: (mine && mine.mode) || a.mode || '', key, raw: keys[0], mine: !!mine,
+      used: used.has(id) || [...used].some(u => !u.includes('/') && id.endsWith('/' + u)),
+      text: fold(label + ' ' + a.group + ' ' + id),
+    };
+  });
+  return catalogEntries;
+}
+function renderCatalog() {
+  const words = fold(document.getElementById('cat-q').value).split(/\s+/).filter(Boolean);
+  const all = catalog();
+  // Mots courants qui ne figurent pas dans les libellés du jeu.
+  const alt = w => [w, ...(SYNONYMS[w] || [])];
+  const hits = all.filter(e => words.every(w => alt(w).some(x => e.text.includes(x))));
+  const list = document.getElementById('cat-list');
+  list.innerHTML = '';
+  document.getElementById('cat-info').textContent = !gameDefaults ? 'Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat.'
+    : hits.length + ' action(s) sur ' + all.length + '. ★ ajoute un bouton dans l\'onglet Favoris de cet appareil, { } copie la ligne pour layout.json.';
+  for (const e of hits.slice(0, 150)) {
+    const li = document.createElement('li');
+    const main = node('div');
+    main.append(node('b', '', e.label));
+    const sub = node('small');
+    sub.append(e.group + ' · ');
+    sub.append(e.key ? node('span', 'key', prettyKeys(e.key) + (e.mine ? ' (perso)' : '')) : node('span', 'none', e.raw ? 'touche non utilisable (' + e.raw + ')' : 'aucune touche : à assigner dans le jeu'));
+    if (MODE_TEXT[e.mode]) sub.append(' · ' + MODE_TEXT[e.mode]);
+    if (e.used) sub.append(' · ', node('span', 'used', 'déjà dans le panneau'));
+    main.append(sub);
+    const fav = node('button', 'tool fav' + (favorites.includes(e.id) ? ' active' : ''), favorites.includes(e.id) ? '★' : '☆');
+    fav.title = 'Ajouter aux Favoris';
+    fav.addEventListener('click', () => {
+      const on = !favorites.includes(e.id);
+      favorites = on ? [...favorites, e.id] : favorites.filter(x => x !== e.id);
+      store.set('sc-favs', JSON.stringify(favorites));
+      fav.classList.toggle('active', on);
+      fav.textContent = on ? '★' : '☆';
+      if (cancels.size) releaseAll();
+      render(lastLayout);
+      toast(on ? 'Ajouté aux Favoris : ' + e.label : 'Retiré des Favoris', 'info');
+    });
+    const copy = node('button', 'tool', '{ }');
+    copy.title = 'Copier la ligne pour layout.json';
+    copy.addEventListener('click', async () => {
+      const line = JSON.stringify({ label: e.label, action: e.id });
+      try { await navigator.clipboard.writeText(line); toast('Ligne copiée pour layout.json', 'info'); }
+      catch (err) { prompt('Copie cette ligne dans layout.json :', line); }
+    });
+    li.append(main, fav, copy);
+    list.append(li);
+  }
+  if (hits.length > 150) list.append(node('li', '', 'Précise ta recherche pour voir la suite (' + (hits.length - 150) + ' de plus).'));
+}
+function openCatalog() {
+  document.getElementById('catalog').hidden = false;
+  renderCatalog();
+  document.getElementById('cat-q').focus();
+}
+
+// --- Onglet Journal : totaux de la session et derniers événements lus dans le Game.log ---------
+const STATS = [['duree', 'Session'], ['missions', 'Missions'], ['earned', 'Gains aUEC'], ['spent', 'Dépenses aUEC'], ['quantum', 'Sauts QT'], ['injuries', 'Blessures']];
+function buildJournal(p, page) {
+  const wrap = node('div', 'journal');
+  const side = node('div', 'jside');
+  const statsBox = node('div', 'group');
+  statsBox.append(node('h2', '', 'Session'));
+  const stats = node('div', 'jstats');
+  for (const [id, text] of STATS) {
+    const tile = node('div', 'jstat');
+    const value = node('b', '', '—');
+    value.dataset.stat = id;
+    tile.append(value, node('span', '', text));
+    stats.append(tile);
+  }
+  statsBox.append(stats);
+  side.append(statsBox);
+  for (const g of p.groups) {
+    const box = node('div', 'group');
+    box.append(node('h2', '', g.name));
+    const grid = node('div', 'grid' + (phoneMq.matches ? ' stretch' : ''));
+    grid.style.gridTemplateColumns = `repeat(${Math.min(3, g.buttons.length)}, minmax(0, 1fr))`;
+    for (const b of g.buttons) grid.append(makeButton(b));
+    box.append(grid);
+    side.append(box);
+  }
+  const log = node('div', 'group jlog');
+  log.append(node('h2', '', 'Journal de session'));
+  const list = node('ol', 'jlist');
+  list.append(node('li', 'empty', 'En attente du journal du jeu…'));
+  log.append(list);
+  wrap.append(side, log);
+  page.append(wrap);
+  journalSig = '';
+  // La page n'est pas encore dans le document : on la remplit juste après.
+  setTimeout(() => { if (lastState) renderJournal(lastState); }, 0);
+}
+
+let journalSig = '';
+let lastState = null;
+// Durée jusqu'à la dernière activité lue (le journal reste en place quand le jeu est fermé).
+function sessionLength(s, st) {
+  if (!st.sessionStart) return '—';
+  const last = Math.max(s.noticeAt || 0, s.locationAt || 0, s.shipAt || 0, s.pilotSeatLeftAt || 0, ...(s.events || []).map(e => e.at || 0));
+  const min = Math.max(0, Math.round((Math.max(last, st.sessionStart) - st.sessionStart) / 60000));
+  return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0');
+}
+const money = n => Number(n || 0).toLocaleString('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+function renderJournal(s) {
+  lastState = s;
+  const st = s.stats || {};
+  const values = {
+    duree: sessionLength(s, st),
+    missions: st.missions ?? 0, earned: money(st.earned), spent: money(st.spent),
+    quantum: st.quantum ?? 0, injuries: st.injuries ?? 0,
+  };
+  for (const el of document.querySelectorAll('[data-stat]')) el.textContent = values[el.dataset.stat];
+  const events = s.events || [];
+  const sig = events.length + '|' + (events.length ? events[events.length - 1].at + events[events.length - 1].text : '');
+  if (sig === journalSig) return;
+  journalSig = sig;
+  for (const list of document.querySelectorAll('.jlist')) {
+    list.innerHTML = '';
+    if (!events.length) { list.append(node('li', 'empty', s.log ? 'Aucun événement pour l\'instant.' : 'Journal du jeu introuvable.')); continue; }
+    for (const e of [...events].reverse()) {
+      const li = document.createElement('li');
+      li.dataset.kind = e.kind;
+      const t = document.createElement('time');
+      t.textContent = e.at ? new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+      li.append(t, node('span', '', e.text));
+      list.append(li);
+    }
+  }
+}
+
+function buildPhonePage(p, page) {
+  if (p.special === 'journal') return buildJournal(p, page);
+  if (p.name === 'Énergie' && buildEnergy(p, page)) return;
+  if (p.name === 'Caméra' && buildCamera(p, page)) return;
+  if (p.groups.some(g => g.column)) return buildColumns(p, page);
+  const total = p.groups.reduce((n, g) => n + g.buttons.length, 0);
+  const cols = node('div', 'cols');
+  cols.style.gridTemplateColumns = `repeat(${p.groups.length}, minmax(0, 1fr))`;
+  cols.style.overflowY = 'auto';
+  for (const g of p.groups) {
+    const box = node('div', 'group');
+    box.append(node('h2', '', g.name.split(' (')[0]));
+    const grid = node('div', 'grid generic');
+    grid.style.gridTemplateColumns = `repeat(${p.groups.length > 2 ? 2 : Math.min(4, g.buttons.length)}, minmax(0, 1fr))`;
+    grid.style.gridAutoRows = total <= 6 ? 'var(--row-big, 96px)' : 'var(--row, 54px)';
+    for (const b of g.buttons) {
+      const el = makeButton(b);
+      if (b.label.length > 9) el.classList.add('long');
+      grid.append(el);
+    }
+    box.append(grid);
+    cols.append(box);
+  }
+  page.append(cols);
+}
+
+// --- Rendu ------------------------------------------------------------------
+let showPage = () => false;
+let autoRules = {};
+let lastLayout = null;
+let modules = [];
+let override = store.get('sc-override') === 'on';
+try { modules = JSON.parse(store.get('sc-modules') || '[]'); } catch (e) { modules = []; }
+
+function render(layout) {
+  lastLayout = layout;
+  toggles.clear();
+  const phone = phoneMq.matches;
+  document.body.classList.toggle('phone', phone);
+  autoRules = layout.auto || {};
+  document.getElementById('auto').hidden = !autoRules.onBoard && !autoRules.offBoard;
+  document.getElementById('title').textContent = (layout.title || 'SC Panel').toUpperCase();
+  document.title = layout.title || 'SC Panel';
+  const tabs = document.getElementById('tabs');
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  tabs.innerHTML = '';
+
+  // Onglets facultatifs ("optional": true) : affichés seulement s'ils sont activés avec ⚙.
+  // Override command : affiche tous les onglets facultatifs, en cas de bug de détection ou de raccourci.
+  const visible = [...layout.pages, ...favoritesPage()].filter(p => !p.optional || override || modules.includes(p.name));
+  const hasOptional = layout.pages.some(p => p.optional);
+  const ov = document.getElementById('override');
+  ov.hidden = !hasOptional;
+  ov.classList.toggle('on', override);
+  const pages = visible.map((p, i) => {
+    const page = document.createElement('section');
+    page.className = 'page';
+    page.hidden = true;
+    if (phone) buildPhonePage(p, page);
+    else if (p.special === 'journal') buildJournal(p, page);
+    else for (const g of p.groups) {
+      const group = document.createElement('div');
+      group.className = 'group';
+      const h = document.createElement('h2');
+      h.textContent = g.name;
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      for (const b of g.buttons) grid.append(makeButton(b));
+      group.append(h, grid);
+      page.append(group);
+    }
+    main.append(page);
+
+    const tab = document.createElement('button');
+    tab.innerHTML = svg(NAV_ICONS[p.name] || '<circle cx="12" cy="12" r="8"/>');
+    tab.append(p.name);
+    tab.addEventListener('click', () => show(i));
+    tabs.append(tab);
+    return { page, tab };
+  });
+
+  function show(i) {
+    pages.forEach((p, j) => { p.page.hidden = j !== i; p.tab.classList.toggle('active', j === i); });
+    // Barre d'onglets défilante (téléphone debout) : l'onglet actif reste visible.
+    pages[i].tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    store.set('sc-page', visible[i].name);
+  }
+  // Onglet mémorisé par son nom (un numéro décalerait quand on affiche ou masque un onglet).
+  const saved = store.get('sc-page');
+  const byName = visible.findIndex(p => p.name === saved);
+  show(byName >= 0 ? byName : /^\d+$/.test(saved || '') && Number(saved) < pages.length ? Number(saved) : 0);
+
+  showPage = name => {
+    const i = visible.findIndex(p => p.name === name);
+    if (i < 0) return false;
+    show(i);
+    return true;
+  };
+}
+
+document.getElementById('summary').addEventListener('click', () => document.getElementById('info').classList.toggle('open'));
+phoneMq.addEventListener('change', () => {
+  if (!lastLayout) return;
+  if (cancels.size) releaseAll();
+  render(lastLayout);
+});
+document.getElementById('release').addEventListener('click', releaseAll);
+document.getElementById('auto').addEventListener('click', () => {
+  setAuto(!autoTabs);
+  toast(autoTabs ? 'Onglet automatique activé' : 'Onglet automatique désactivé', 'info');
+});
+setAuto(autoTabs);
+document.getElementById('reset').addEventListener('click', () => toggles.forEach(t => t.classList.remove('on')));
+
+// --- Onglets facultatifs (Minage, Recyclage) ---------------------------------
+document.getElementById('override').addEventListener('click', () => {
+  override = !override;
+  store.set('sc-override', override ? 'on' : 'off');
+  if (cancels.size) releaseAll();
+  render(lastLayout);
+  toast(override ? 'Override : tous les onglets affichés' : 'Override désactivé', 'info');
+});
+const menu = document.getElementById('modules-menu');
+document.getElementById('modules').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!menu.hidden) { menu.hidden = true; return; }
+  menu.innerHTML = '';
+  const cat = node('button', 'tool wide-tool', 'Catalogue des actions…');
+  cat.addEventListener('click', () => { menu.hidden = true; openCatalog(); });
+  menu.append(cat);
+  const optionalPages = lastLayout.pages.filter(p => p.optional);
+  if (optionalPages.length) menu.append(node('h3', '', 'ONGLETS'));
+  for (const p of optionalPages) {
+    const b = node('button', 'tool' + (modules.includes(p.name) ? ' active' : ''), (modules.includes(p.name) ? '✓ ' : '+ ') + p.name);
+    b.addEventListener('click', () => {
+      const on = !modules.includes(p.name);
+      modules = on ? [...modules, p.name] : modules.filter(n => n !== p.name);
+      store.set('sc-modules', JSON.stringify(modules));
+      menu.hidden = true;
+      if (cancels.size) releaseAll();
+      render(lastLayout);
+      if (on) showPage(p.name);
+      toast('Onglet ' + p.name + (on ? ' affiché' : ' masqué'), 'info');
+    });
+    menu.append(b);
+  }
+  menu.append(node('h3', '', 'STYLE'));
+  const styles = node('div', 'themes');
+  for (const [id, text] of [['standard', 'Standard'], ['mfd', 'MFD']]) {
+    const b = node('button', 'tool' + (styleChoice === id ? ' active' : ''), text);
+    b.addEventListener('click', () => {
+      styleChoice = id;
+      store.set('sc-style', id);
+      document.body.classList.toggle('mfd', id === 'mfd');
+      menu.hidden = true;
+      toast('Style ' + text, 'info');
+    });
+    styles.append(b);
+  }
+  menu.append(styles);
+  menu.append(node('h3', '', 'COULEURS'));
+  const grid = node('div', 'themes');
+  for (const name of ['auto', ...Object.keys(THEMES)]) {
+    const b = node('button', 'tool' + (themeChoice === name ? ' active' : ''));
+    if (name === 'auto') b.textContent = 'Auto (' + shipTheme + ')';
+    else {
+      const dot = document.createElement('i');
+      dot.style.background = THEMES[name];
+      b.append(dot, name);
+    }
+    b.title = name === 'auto' ? 'Couleur du constructeur du vaisseau, bleu RSI à pied' : 'Toujours ' + name;
+    b.addEventListener('click', () => {
+      themeChoice = name;
+      store.set('sc-theme', name);
+      applyTheme();
+      menu.hidden = true;
+      toast(name === 'auto' ? 'Couleurs : selon le vaisseau' : 'Couleurs : ' + name, 'info');
+    });
+    grid.append(b);
+  }
+  menu.append(grid);
+  menu.hidden = false;
+});
+document.getElementById('cat-q').addEventListener('input', renderCatalog);
+document.getElementById('cat-close').addEventListener('click', () => { document.getElementById('catalog').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('catalog').hidden = true; });
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && e.target.id !== 'modules') menu.hidden = true; });
+
+const fs = document.getElementById('fullscreen');
+if (!document.documentElement.requestFullscreen) fs.hidden = true;
+fs.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
+
+// --- Écran allumé -------------------------------------------------------------
+// L'API Wake Lock n'existe que sur une adresse jugée sécurisée (voir le guide pour le téléphone).
+const wakeSupported = 'wakeLock' in navigator;
+let wantAwake = store.get('sc-awake') !== 'off';
+let wakeLock = null;
+let wakePending = false;
+
+function paintAwake() {
+  const b = document.getElementById('awake');
+  b.classList.toggle('active', !!wakeLock);
+  b.classList.toggle('warn', wantAwake && !wakeLock);
+}
+async function keepAwake() {
+  if (!wakeSupported || !wantAwake || document.hidden || wakeLock || wakePending) return;
+  wakePending = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; paintAwake(); });
+    wakeLock = lock;
+    if (!wantAwake) lock.release();
+  } catch {}
+  wakePending = false;
+  paintAwake();
+}
+document.getElementById('awake').addEventListener('click', async () => {
+  if (!wakeSupported) {
+    // En HTTP le maintien est impossible : on bascule sur l'adresse HTTPS du serveur (port suivant).
+    if (location.protocol === 'http:') location.href = `https://${location.hostname}:${Number(location.port) + 1}/?t=${encodeURIComponent(token)}`;
+    else toast('Maintien de l\'écran indisponible sur ce navigateur');
+    return;
+  }
+  wantAwake = !wantAwake;
+  store.set('sc-awake', wantAwake ? 'on' : 'off');
+  if (wantAwake) await keepAwake();
+  else if (wakeLock) await wakeLock.release();
+  paintAwake();
+  toast(wantAwake ? (wakeLock ? 'Écran maintenu allumé' : 'Maintien refusé par le navigateur') : 'Mise en veille normale', 'info');
+});
+// Le verrou saute dès que la page passe en arrière-plan, et peut demander un premier appui.
+document.addEventListener('pointerdown', keepAwake, true);
+document.addEventListener('visibilitychange', keepAwake);
+paintAwake();
+keepAwake();
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden && cancels.size) releaseAll(); });
+
+if (!token) askToken();
+const optional = (url, as) => fetch(url).then(r => (r.ok ? r[as]() : null)).catch(() => null);
+Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-jeu.json', 'json'), optional('/actionmaps.xml', 'text')])
+  .then(([layout, defaults, custom]) => {
+    gameDefaults = defaults;
+    gameCustomXml = custom;
+    const report = applyBinds(layout, defaults, custom);
+    render(layout);
+    if (report.withAction && !defaults) toast('Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat', 'info');
+    else if (report.missing.length) toast(report.missing.length + ' bouton(s) sans raccourci dans le jeu : ' + report.missing.slice(0, 3).join(', '), 'info');
+    else if (report.unbound.length) toast(report.unbound.length + ' bouton(s) à assigner dans le jeu : ' + report.unbound.slice(0, 3).join(', '), 'info');
+  })
+  .catch(e => {
+    document.getElementById('main').innerHTML = '';
+    const m = document.createElement('div');
+    m.className = 'message';
+    m.textContent = 'layout.json invalide : ' + e.message;
+    document.getElementById('main').append(m);
+  });
+</script>
+</body>
+</html>
