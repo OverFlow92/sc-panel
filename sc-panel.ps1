@@ -52,7 +52,21 @@ if (-not $GameLog) {
 }
 
 Add-Type -TypeDefinition (Get-Content (Join-Path $root 'ScPanel.cs') -Raw -Encoding UTF8)
-[ScPanel]::Start($root, $Port, $token, $DryRun.IsPresent, $Local.IsPresent, [string]$GameLog)
+try {
+    [ScPanel]::Start($root, $Port, $token, $DryRun.IsPresent, $Local.IsPresent, [string]$GameLog)
+} catch {
+    $inner = $_.Exception
+    while ($inner.InnerException) { $inner = $inner.InnerException }
+    if ($inner -is [System.Net.Sockets.SocketException]) {
+        Write-Host ''
+        Write-Host ("  SC Panel tourne deja sur ce PC (port " + $Port + " occupe).") -ForegroundColor Yellow
+        Write-Host '  Utilise la fenetre deja ouverte (regarde dans la barre des taches),'
+        Write-Host '  ou ferme-la avant de relancer Lancer.bat.'
+        Write-Host ''
+        exit 1
+    }
+    throw
+}
 
 if ($Local) {
     $ips = @('127.0.0.1')
