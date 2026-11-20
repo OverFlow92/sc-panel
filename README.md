@@ -22,7 +22,7 @@ Conseils pour la tablette :
 - Ajoute la page à l'écran d'accueil (menu Partager → « Sur l'écran d'accueil ») pour l'avoir en plein écran.
 - Le bouton **☀** garde l'écran allumé tant que la page est ouverte : bleu quand le maintien est actif, orange quand il n'a pas pu démarrer. Le navigateur ne l'autorise qu'en HTTPS. Le serveur ouvre donc une seconde adresse sur le port suivant (`https://192.168.1.30:8766`) :
   1. En HTTP, touche **☀** : la page bascule sur l'adresse HTTPS.
-  2. Le navigateur affiche un avertissement, car le certificat est créé par le panneau lui-même (`cert.pfx`). Choisis **Paramètres avancés**, puis **Continuer**. Il peut le redemander de temps en temps.
+  2. Le navigateur affiche un avertissement, car le certificat est créé par le panneau lui-même (`perso/cert.pfx`). Choisis **Paramètres avancés**, puis **Continuer**. Il peut le redemander de temps en temps.
   3. Mets cette adresse en favori.
 
   Si l'écran s'éteint quand même, allonge le délai de mise en veille dans les réglages de l'appareil.
@@ -208,19 +208,44 @@ Les boutons de l'onglet **Perso** envoient des combinaisons libres : AltGr + pav
 
 Tu obtiens ainsi tes propres commandes sans conflit avec le clavier.
 
+## Dossier perso
+
+Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé au premier lancement. Les mises à jour n'y touchent jamais.
+
+- `token.txt` : ton jeton (le favori de ta tablette en dépend).
+- `cert.pfx` : ton certificat HTTPS.
+- `layout.json` (facultatif) : tes pages et boutons à toi. Une page portant le même nom qu'une page officielle la remplace, une page nouvelle s'ajoute, et `"masquer"` cache des onglets officiels :
+
+```json
+{
+  "masquer": ["VR"],
+  "pages": [
+    { "name": "Mes boutons", "groups": [ { "name": "Raccourcis", "buttons": [
+      { "label": "Portes", "action": "spaceship_general/v_toggle_all_doors" }
+    ] } ] }
+  ]
+}
+```
+
+Si ce fichier contient une erreur, le panneau le signale au chargement et l'ignore. Les favoris (☆ du catalogue) et les réglages de ⚙ sont, eux, mémorisés sur chaque appareil.
+
 ## Donner le panneau à un ami
 
-1. Double-clique sur `Partager.bat` : il crée `SC-Panel.zip` à côté du dossier `sc-panel`, sans ton jeton ni ton certificat.
+1. Double-clique sur `Partager.bat` : il crée `SC-Panel-vX.Y.Z.zip` à côté du dossier `sc-panel`. L'archive contient tout le panneau, y compris les raccourcis du jeu, mais jamais ton dossier `perso`. Si Node.js est installé chez toi, les raccourcis sont relus avant d'être inclus.
 2. Ton ami décompresse l'archive où il veut, puis double-clique sur `Lancer.bat`. Au premier lancement, Windows demande d'autoriser PowerShell dans le pare-feu : il doit cocher **Réseaux privés**.
 3. Il ouvre l'adresse affichée sur sa tablette ou son téléphone, sur le même Wi-Fi que son PC.
 
-Chez lui, le panneau trouve tout seul son `Game.log` et ses propres réglages de touches, et crée son jeton et son certificat. Rien d'autre à installer : PowerShell est fourni avec Windows. Node.js ne sert qu'à `Extraire-raccourcis.bat`, après une mise à jour du jeu.
+Rien à installer chez lui : PowerShell est fourni avec Windows, et les raccourcis du jeu sont dans l'archive. Le panneau trouve tout seul son `Game.log` et ses réglages de touches, et crée son jeton et son certificat.
+
+**Mettre à jour** : il ferme le serveur, décompresse la nouvelle archive par-dessus son dossier `sc-panel` (en remplaçant les fichiers), puis relance `Lancer.bat`. Son dossier `perso` est conservé. Le numéro de version s'affiche dans la fenêtre du serveur et en bas du menu ⚙.
+
+Pour une nouvelle version, augmente le numéro dans `version.txt` avant de lancer `Partager.bat`.
 
 ## En cas de problème
 
 - **La tablette n'arrive pas à se connecter** : vérifie le pare-feu Windows (règle pour PowerShell sur le réseau privé) et que les deux appareils sont sur le même réseau.
 - **« ECHEC SendInput » dans la console** : le jeu tourne en administrateur. Lance `Lancer.bat` en administrateur aussi.
-- **Jeton invalide** : le jeton se trouve dans `token.txt`. Supprime ce fichier pour en générer un nouveau.
+- **Jeton invalide** : le jeton se trouve dans `perso/token.txt`. Supprime ce fichier pour en générer un nouveau.
 
 ## Licence et contributions
 

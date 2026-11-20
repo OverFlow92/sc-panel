@@ -603,6 +603,9 @@ public static class ScPanel
             // Raccourcis par défaut du jeu (outils/extraire-raccourcis.js) et réglages perso du joueur, relus à chaque demande.
             else if (path == "/raccourcis-jeu.json") SendOptional(s, Path.Combine(Root, "raccourcis-jeu.json"), "application/json; charset=utf-8");
             else if (path == "/actionmaps.xml") SendOptional(s, UserActionMaps(), "application/xml; charset=utf-8");
+            // Pages et boutons propres à cette installation, conservés lors des mises à jour.
+            else if (path == "/perso-layout.json") SendOptional(s, Path.Combine(Root, "perso", "layout.json"), "application/json; charset=utf-8");
+            else if (path == "/version.txt") SendOptional(s, Path.Combine(Root, "version.txt"), "text/plain; charset=utf-8");
             else Reply(s, 404, "introuvable");
             return;
         }

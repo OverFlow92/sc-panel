@@ -1,5 +1,7 @@
-# Propres à chaque installation : recréés au premier lancement
+# Propre a chaque installation : jeton, certificat, reglages perso (conserves lors des mises a jour)
+perso/
 token.txt
 cert.pfx
-# Textes du jeu (propriété de CIG) : générés chez chacun avec Extraire-raccourcis.bat
+# Textes du jeu (propriete de CIG) : generes avec Extraire-raccourcis.bat, inclus seulement dans les archives partagees
 raccourcis-jeu.json
+*.zip

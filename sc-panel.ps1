@@ -12,8 +12,29 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
+# Dossier perso : tout ce qui est propre a cette installation. Les mises a jour n'y touchent jamais.
+$perso = Join-Path $root 'perso'
+if (-not (Test-Path $perso)) { New-Item -ItemType Directory $perso | Out-Null }
+foreach ($f in 'token.txt', 'cert.pfx') {
+    $old = Join-Path $root $f
+    if ((Test-Path $old) -and -not (Test-Path (Join-Path $perso $f))) { Move-Item $old $perso }
+}
+$readme = Join-Path $perso 'LISEZMOI.txt'
+if (-not (Test-Path $readme)) {
+    Set-Content -Path $readme -Encoding Ascii -Value @(
+        'Dossier perso de SC Panel : il est conserve lors des mises a jour.',
+        '',
+        'token.txt    ton jeton (le favori de ta tablette en depend)',
+        'cert.pfx     ton certificat HTTPS (garde l''ecran du telephone allume)',
+        'layout.json  facultatif : tes pages et boutons a toi (voir README, "Dossier perso")'
+    )
+}
+$version = 'dev'
+$versionFile = Join-Path $root 'version.txt'
+if (Test-Path $versionFile) { $version = (Get-Content $versionFile -Raw).Trim() }
+
 # Jeton conserve entre deux lancements pour que le favori de la tablette reste valable.
-$tokenFile = Join-Path $root 'token.txt'
+$tokenFile = Join-Path $perso 'token.txt'
 if (Test-Path $tokenFile) {
     $token = (Get-Content $tokenFile -Raw).Trim()
 } else {
@@ -44,7 +65,7 @@ if ($Local) {
 # Adresse HTTPS sur le port suivant, avec un certificat cree ici : le navigateur n'autorise le
 # maintien de l'ecran qu'en HTTPS. Si elle echoue, l'adresse HTTP continue de fonctionner.
 $httpsPort = $Port + 1
-$certFile = Join-Path $root 'cert.pfx'
+$certFile = Join-Path $perso 'cert.pfx'
 $certPass = 'sc-panel'
 $httpsError = $null
 try {
@@ -147,6 +168,7 @@ if ([ScPanel]::EnableAnsi()) {
         if ($httpsError) { Frame 'HTTPS' "indisponible : $httpsError" (Rgb 245 181 60) }
         else { foreach ($ip in $ips) { Frame 'ECRAN ON' "https://${ip}:$httpsPort/?t=$token" (Rgb 69 223 138) } }
         Frame 'JETON' $token $txt
+        Frame 'VERSION' $version $txt
         Write-Host ('  ' + $acc + [char]0x2570 + ($h * $inner) + [char]0x256F + $R)
         Write-Host ('  ' + $dim + 'Ctrl+C pour arreter  ' + [char]0x00B7 + '  ECRAN ON : adresse qui garde l''ecran du telephone allume' + $R)
         Write-Host ''
@@ -163,7 +185,7 @@ if ([ScPanel]::EnableAnsi()) {
     $ansi = $true
 } else {
     Write-Host ''
-    Write-Host '  Panneau Star Citizen pret.' -ForegroundColor Cyan
+    Write-Host "  Panneau Star Citizen pret (version $version)." -ForegroundColor Cyan
     if ($DryRun) { Write-Host '  MODE SIMULATION : aucune touche ne sera envoyee.' -ForegroundColor Yellow }
     if ($GameLog) { Write-Host "  Journal du jeu : $GameLog" }
     else { Write-Host '  Journal du jeu introuvable : position et juridiction indisponibles (voir -GameLog).' -ForegroundColor Yellow }

@@ -1274,6 +1274,7 @@ document.getElementById('modules').addEventListener('click', e => {
     grid.append(b);
   }
   menu.append(grid);
+  if (appVersion) menu.append(node('h3', '', 'SC PANEL ' + appVersion + ' · OVERFLOW92'));
   menu.hidden = false;
 });
 document.getElementById('cat-q').addEventListener('input', renderCatalog);
@@ -1337,8 +1338,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && can
 
 if (!token) askToken();
 const optional = (url, as) => fetch(url).then(r => (r.ok ? r[as]() : null)).catch(() => null);
-Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-jeu.json', 'json'), optional('/actionmaps.xml', 'text')])
-  .then(([layout, defaults, custom]) => {
+// perso/layout.json : pages ajoutées ou remplacées (même nom), "masquer" pour cacher des onglets officiels.
+let persoError = null;
+function mergePerso(layout, text) {
+  if (!text) return;
+  let perso;
+  try { perso = JSON.parse(text); } catch (e) { persoError = e.message; return; }
+  for (const p of perso.pages || []) {
+    const i = layout.pages.findIndex(x => x.name === p.name);
+    if (i >= 0) layout.pages[i] = p; else layout.pages.push(p);
+  }
+  if (Array.isArray(perso.masquer)) layout.pages = layout.pages.filter(p => !perso.masquer.includes(p.name));
+  for (const k of ['title', 'auto', 'layerPress']) if (perso[k]) layout[k] = perso[k];
+}
+let appVersion = '';
+Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-jeu.json', 'json'), optional('/actionmaps.xml', 'text'),
+  optional('/perso-layout.json', 'text'), optional('/version.txt', 'text')])
+  .then(([layout, defaults, custom, perso, version]) => {
+    appVersion = (version || '').trim();
+    mergePerso(layout, perso);
+    if (persoError) setTimeout(() => toast('perso/layout.json invalide : ' + persoError), 1500);
     gameDefaults = defaults;
     gameCustomXml = custom;
     const report = applyBinds(layout, defaults, custom);
