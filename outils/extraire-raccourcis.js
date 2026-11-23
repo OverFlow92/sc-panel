@@ -49,6 +49,7 @@ const cd = read(Number(eocd.readBigUInt64LE(48)), Number(eocd.readBigUInt64LE(40
 const wanted = new Map([
   ['data\\libs\\config\\defaultprofile.xml', 'profile'],
   ['data\\localization\\french_(france)\\global.ini', 'fr'],
+  ['data\\localization\\english\\global.ini', 'en'],
 ]);
 const entries = {};
 for (let n = 0, p = 0; n < count; n++) {
@@ -113,13 +114,20 @@ function toPanel(input) {
 
 // --- Construction ------------------------------------------------------------
 const profile = parseCryXml(extract('profile'));
-const fr = {};
-const ini = extract('fr');
-if (ini) for (const line of ini.toString('utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
-  const i = line.indexOf('=');
-  if (i > 0) fr[line.slice(0, i).replace(/,P$/, '')] = line.slice(i + 1);
+function readIni(key) {
+  const out = {};
+  const ini = extract(key);
+  if (ini) for (const line of ini.toString('utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const i = line.indexOf('=');
+    if (i > 0) out[line.slice(0, i).replace(/,P$/, '')] = line.slice(i + 1);
+  }
+  return out;
 }
-const label = k => (k && k.startsWith('@') ? fr[k.slice(1)] || '' : '');
+const fr = readIni('fr');
+const en = readIni('en');
+// Libell\u00E9 fran\u00E7ais ; \u00E0 d\u00E9faut l'anglais, que le menu du jeu affiche alors.
+const label = k => (k && k.startsWith('@') ? fr[k.slice(1)] || en[k.slice(1)] || '' : '');
+const isEnglish = k => !!(k && k.startsWith('@') && !fr[k.slice(1)] && en[k.slice(1)]);
 
 const activationModes = {};
 const actions = {};
@@ -145,6 +153,9 @@ for (const node of profile.children) {
       label: label(a.attrs.UILabel) || label(a.attrs.UIDescription) || '',
       group: label(node.attrs.UILabel) || '',
     };
+    // Sans UILabel, l'action n'apparaît pas dans le menu des touches du jeu, mais elle fonctionne.
+    if (!a.attrs.UILabel) actions[map + '/' + a.attrs.name].hidden = true;
+    else if (isEnglish(a.attrs.UILabel)) actions[map + '/' + a.attrs.name].en = true;
   }
 }
 

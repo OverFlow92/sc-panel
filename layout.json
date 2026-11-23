@@ -2,6 +2,7 @@
   "title": "SC Panel",
   "auto": { "onBoard": "Vol", "offBoard": "Emotes" },
   "layerPress": { "lead": 500, "tail": 200 },
+  "eviter": ["*+f6", "*+f11"],
   "pages": [
     {
       "name": "Vol",
@@ -42,7 +43,8 @@
           "name": "Écrans", "column": 3, "grid": 2,
           "buttons": [
             { "label": "mobiGlas", "action": "spaceship_hud/mobiglas", "keys": "f1" },
-            { "label": "Caméra", "action": "spaceship_view/v_view_cycle_fwd", "keys": "f4", "mode": "tap" }
+            { "label": "Caméra", "action": "spaceship_view/v_view_cycle_fwd", "keys": "f4", "mode": "tap" },
+            { "label": "Vision nocturne", "action": "seat_general/v_light_amplification_toggle", "keys": "ralt+l", "mode": "tap", "wide": true }
           ]
         },
         {
@@ -84,11 +86,11 @@
           "buttons": [
             { "label": "État perso", "action": "vehicle_mfd/v_mfd_select_view_self_status_short", "keys": "rctrl+f4" },
             { "label": "État cible", "action": "vehicle_mfd/v_mfd_select_view_target_status_short", "keys": "rctrl+f5" },
-            { "label": "Scan", "action": "vehicle_mfd/v_mfd_select_view_scanning_short", "keys": "rctrl+f6" },
-            { "label": "Réseau ressources", "action": "vehicle_mfd/v_mfd_select_view_resource_network_short", "keys": "rshift+f11" },
+            { "label": "Scan", "action": "vehicle_mfd/v_mfd_select_view_scanning_short", "keys": "rshift+f8" },
+            { "label": "Réseau ressources", "action": "vehicle_mfd/v_mfd_select_view_resource_network_short", "keys": "ralt+f8" },
             { "label": "Configuration", "action": "vehicle_mfd/v_mfd_select_view_configuration_short", "keys": "rctrl+f7" },
             { "label": "Communications", "action": "vehicle_mfd/v_mfd_select_view_comms_short", "keys": "rctrl+f8" },
-            { "label": "S.C.V.I.", "action": "vehicle_mfd/v_mfd_select_view_ifcs_short", "keys": "rctrl+f11" },
+            { "label": "S.C.V.I.", "action": "vehicle_mfd/v_mfd_select_view_ifcs_short", "keys": "ralt+f7" },
             { "label": "Diagnostics", "action": "vehicle_mfd/v_mfd_select_view_diagnostics_short", "keys": "rctrl+f12" }
           ]
         }
@@ -100,8 +102,8 @@
         {
           "name": "Moteurs",
           "buttons": [
-            { "label": "Moteurs −", "keys": "lalt+f6", "mode": "tap" },
-            { "label": "Moteurs min", "keys": "lalt+f6", "mode": "long", "ms": 1000, "color": "warn" },
+            { "label": "Moteurs −", "action": "spaceship_power/v_engineering_assignment_engine_decrease", "keys": "lshift+f12", "mode": "tap" },
+            { "label": "Moteurs min", "action": "spaceship_power/v_engineering_assignment_engine_min", "keys": "lshift+f12", "mode": "long", "ms": 1000, "color": "warn" },
             { "label": "Moteurs +", "keys": "f6", "mode": "tap" },
             { "label": "Moteurs max", "keys": "f6", "mode": "long", "ms": 1000, "color": "accent" }
           ]
@@ -171,6 +173,47 @@
             { "label": "Suivante ▶", "action": "turret_movement/turret_remote_cycle_next", "keys": "d", "mode": "tap" },
             { "label": "Recentrer", "action": "turret_advanced/turret_recenter", "keys": "c" },
             { "label": "Stabilisation", "action": "turret_movement/turret_gyromode", "keys": "e", "mode": "toggle" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Carte",
+      "groups": [
+        {
+          "name": "Carte stellaire (touches cachées du menu)", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Tracer la route", "action": "mapui/mapui_action_planroute", "keys": "r", "color": "accent", "wide": true },
+            { "label": "Effacer la route", "action": "mapui/mapui_action_clearroute", "keys": "c" },
+            { "label": "Épingler", "action": "mapui/mapui_action_togglepin", "keys": "t" },
+            { "label": "Ma position", "action": "mapui/mapui_action_mylocation", "keys": "2" },
+            { "label": "Carte locale", "action": "mapui/mapui_action_goto_localmap", "keys": "1" },
+            { "label": "Aller à la sélection", "action": "mapui/mapui_action_goto_selection", "keys": "3" },
+            { "label": "Retour", "action": "mapui/mapui_action_step_back", "keys": "4" },
+            { "label": "Toute la zone", "action": "mapui/mapui_action_toggle_view_entire_zone", "keys": "z" },
+            { "label": "Actions QT", "action": "mapui/mapui_action_toggleQTActions", "keys": "lshift" }
+          ]
+        },
+        {
+          "name": "Parcourir la carte", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "◀ Section", "action": "mapui/mapui_cycle_section_backward", "keys": "q" },
+            { "label": "Section ▶", "action": "mapui/mapui_cycle_section_forward", "keys": "e" },
+            { "label": "◀ Zone", "action": "mapui/mapui_cycle_zone_backward", "keys": "lshift+q" },
+            { "label": "Zone ▶", "action": "mapui/mapui_cycle_zone_forward", "keys": "lshift+e" }
+          ]
+        },
+        {
+          "name": "Scanner (mode scan)", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "◀ Onglet", "action": "spaceship_scanning/v_ui_prev_scan_tab", "keys": "left" },
+            { "label": "Onglet ▶", "action": "spaceship_scanning/v_ui_next_scan_tab", "keys": "right" },
+            { "label": "▲ Page", "action": "spaceship_scanning/v_ui_prev_scan_page", "keys": "up" },
+            { "label": "Page ▼", "action": "spaceship_scanning/v_ui_next_scan_page", "keys": "down" },
+            { "label": "▲ Contact", "action": "spaceship_scanning/v_ui_prev_contact", "keys": "rctrl+up" },
+            { "label": "Contact ▼", "action": "spaceship_scanning/v_ui_next_contact", "keys": "rctrl+down" },
+            { "label": "◀ Contacts", "action": "spaceship_scanning/v_ui_prev_contact_page", "keys": "rctrl+left" },
+            { "label": "Contacts ▶", "action": "spaceship_scanning/v_ui_next_contact_page", "keys": "rctrl+right" }
           ]
         }
       ]
@@ -256,7 +299,7 @@
           "buttons": [
             { "label": "Cardan", "action": "spaceship_salvage/v_salvage_toggle_gimbal_mode", "keys": "g" },
             { "label": "Recentrer cardan", "action": "spaceship_salvage/v_salvage_reset_gimbal", "keys": "lalt+g" },
-            { "label": "Espacement +", "action": "spaceship_salvage/v_salvage_increase_beam_spacing", "keys": "rshift+f6" },
+            { "label": "Espacement +", "action": "spaceship_salvage/v_salvage_increase_beam_spacing", "keys": "lshift+f7" },
             { "label": "Espacement −", "action": "spaceship_salvage/v_salvage_decrease_beam_spacing", "keys": "rshift+f7" },
             { "label": "Axe du rayon", "action": "spaceship_salvage/v_salvage_toggle_beam_spacing_axis", "keys": "lalt+mouse2", "wide": true }
           ]

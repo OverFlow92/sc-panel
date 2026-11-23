@@ -227,6 +227,8 @@ Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé a
 }
 ```
 
+`"eviter"` liste des combinaisons que le panneau n'enverra jamais, parce qu'un autre logiciel les intercepte ou que le jeu les détourne. Par défaut `["*+f6", "*+f11"]` : toute combinaison avec F6 (prise par Steliverse ; F6 seul reste utilisé) ou avec F11 (le jeu y réagit même avec un modificateur en basculant le curseur souris, ce qui bloque le pilotage). Une action du jeu sur une touche évitée passe sur la touche de secours du bouton, marquée « à assigner ».
+
 Si ce fichier contient une erreur, le panneau le signale au chargement et l'ignore. Les favoris (☆ du catalogue) et les réglages de ⚙ sont, eux, mémorisés sur chaque appareil.
 
 ## Donner le panneau à un ami

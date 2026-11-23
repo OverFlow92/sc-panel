@@ -144,12 +144,18 @@ public static class ScPanel
 
     static bool IsLayerKey(string k) { return k == "f4" || k == "z"; }
 
+    // F4 ou Z ne servent de couche que devant une autre touche (f4+w, z+mouse1). En dernière
+    // position (rctrl+f4), c'est la touche principale : on ne la garde pas enfoncée plus longtemps,
+    // sinon le jeu passe la souris en caméra libre et le vaisseau ne répond plus.
+    static bool IsLayer(string[] keys, int i) { return i < keys.Length - 1 && IsLayerKey(keys[i]); }
+
     static void Down(string combo, string[] keys) { Down(combo, keys, LayerLeadMs); }
 
     static void Down(string combo, string[] keys, int leadMs)
     {
-        foreach (var k in keys)
+        for (int i = 0; i < keys.Length; i++)
         {
+            string k = keys[i];
             bool pressed;
             lock (Gate)
             {
@@ -159,7 +165,7 @@ public static class ScPanel
                 if (pressed) SendKey(k, true);
                 Held[k] = n + 1;
             }
-            if (pressed && keys.Length > 1 && IsLayerKey(k)) Thread.Sleep(leadMs);
+            if (pressed && IsLayer(keys, i)) Thread.Sleep(leadMs);
         }
         lock (Gate) DownAt[combo] = DateTime.UtcNow;
         Log("appui    " + combo);
@@ -183,7 +189,7 @@ public static class ScPanel
         for (int i = keys.Length - 1; i >= 0; i--)
         {
             string k = keys[i];
-            if (keys.Length > 1 && IsLayerKey(k))
+            if (IsLayer(keys, i))
             {
                 int count;
                 bool last;

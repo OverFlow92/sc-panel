@@ -155,6 +155,7 @@
   #cat-list .key { color: var(--cyan); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
   #cat-list .none { color: var(--amber); }
   #cat-list .used { color: var(--green); }
+  #cat-list .badge { color: var(--cyan); border: 1px solid rgba(var(--accent-rgb), .45); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
   #cat-list .tool { min-width: 44px; padding: 8px 10px; }
   #cat-list .fav.active { color: var(--amber); border-color: var(--amber); }
   #modules-menu .wide-tool { width: 100%; text-align: center; }
@@ -327,6 +328,87 @@
   body.mfd .led { border-radius: 0; width: 16px; height: 4px; }
   body.mfd .btn.on .led { box-shadow: 0 0 8px var(--green); }
   body.mfd .btn .keys { color: rgba(var(--accent-rgb), .6); }
+
+  /* --- Animations ------------------------------------------------------------
+     Purement visuelles : la touche part avant. Couleur = --accent-rgb (fabricant), style = Standard ou MFD.
+     Personnalité par fabricant : durée (--fx-t), courbe (--fx-ease), et quelques effets propres. */
+  body { --fx-t: 1; --fx-ease: cubic-bezier(.2, .7, .3, 1); }
+  body[data-maker="Aegis"] { --fx-t: .7; --fx-ease: cubic-bezier(.4, 0, .2, 1); }
+  body[data-maker="Anvil"] { --fx-t: .6; --fx-ease: linear; }
+  body[data-maker="Origin"] { --fx-t: 1.6; --fx-ease: cubic-bezier(.25, .1, .25, 1); }
+  body[data-maker="Crusader"] { --fx-t: 1.3; --fx-ease: cubic-bezier(.16, 1, .3, 1); }
+  body[data-maker="MISC"] { --fx-ease: steps(4, end); }
+  body[data-maker="Drake"] { --fx-t: .8; --fx-ease: steps(5, jump-none); }
+  .btn { overflow: hidden; isolation: isolate; }
+
+  /* 1. Appui : onde depuis le doigt (Standard), éclat + balayage (MFD). */
+  .fx-ripple {
+    position: absolute; z-index: -1; pointer-events: none; border-radius: 50%;
+    width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    background: radial-gradient(circle, rgba(var(--accent-rgb), .55), rgba(var(--accent-rgb), 0) 70%);
+    animation: fx-ripple calc(.55s * var(--fx-t)) var(--fx-ease) forwards;
+  }
+  @keyframes fx-ripple { from { transform: scale(1); opacity: 1; } to { transform: scale(22); opacity: 0; } }
+  body.mfd .fx-ripple {
+    border-radius: 0; inset: 0; width: auto; height: auto; margin: 0; left: 0 !important; top: 0 !important;
+    background: linear-gradient(180deg, transparent 0 45%, rgba(var(--accent-rgb), .9) 50%, transparent 55% 100%) 0 -100% / 100% 200% no-repeat,
+                rgba(var(--accent-rgb), .3);
+    animation: fx-scan calc(.4s * var(--fx-t)) var(--fx-ease) forwards;
+  }
+  @keyframes fx-scan { from { background-position: 0 -100%, 0 0; opacity: 1; } to { background-position: 0 100%, 0 0; opacity: 0; } }
+  body.mfd .btn.fx-hit { animation: fx-bracket calc(.3s * var(--fx-t)) var(--fx-ease); }
+  @keyframes fx-bracket { from { border-color: var(--cyan); } }
+  /* Drake : sursaut façon matériel fatigué. Argo : double clignotement de balise. */
+  body[data-maker="Drake"] .btn.fx-hit { animation: fx-jitter .18s steps(3) 1; }
+  @keyframes fx-jitter { 0% { translate: 1px 0; } 33% { translate: -2px 1px; } 66% { translate: 1px -1px; } 100% { translate: 0 0; } }
+  body[data-maker="Argo"] .fx-ripple { animation-name: fx-ripple, fx-blink; animation-duration: .6s, .3s; animation-iteration-count: 1, 2; }
+  body[data-maker="Argo"].mfd .fx-ripple { animation-name: fx-scan, fx-blink; }
+  @keyframes fx-blink { 50% { filter: brightness(2.2); } }
+
+  /* 2. Appui long : jauge qui se remplit jusqu'au seuil du jeu, puis éclat de validation. */
+  .fx-hold {
+    position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; pointer-events: none;
+    background: var(--cyan); box-shadow: 0 0 8px rgba(var(--accent-rgb), .8);
+    transform-origin: left; transform: scaleX(0); animation: fx-hold linear forwards;
+  }
+  .btn.warn .fx-hold { background: var(--amber); box-shadow: 0 0 8px rgba(245, 181, 60, .8); }
+  @keyframes fx-hold { to { transform: scaleX(1); } }
+  body.mfd .fx-hold { height: 5px; -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px); mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px); }
+  .btn.fx-done { animation: fx-done calc(.35s * var(--fx-t)) ease-out; }
+  @keyframes fx-done { from { box-shadow: inset 0 0 0 2px var(--cyan), 0 0 16px rgba(var(--accent-rgb), .7); } }
+  .btn.warn.fx-done { animation-name: fx-done-warn; }
+  @keyframes fx-done-warn { from { box-shadow: inset 0 0 0 2px var(--amber), 0 0 16px rgba(245, 181, 60, .7); } }
+
+  /* 4. Action dangereuse armée : bandes de danger qui défilent. */
+  .btn.armed::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: repeating-linear-gradient(-45deg, rgba(242, 86, 75, .35) 0 10px, transparent 10px 20px) 0 0 / 28.28px 28.28px;
+    animation: fx-stripes .6s linear infinite;
+  }
+  @keyframes fx-stripes { to { background-position: 28.28px 0; } }
+  body[data-maker="Drake"] .btn.armed::before { animation: fx-stripes .4s steps(4) infinite; background-color: rgba(242, 86, 75, .08); }
+
+  /* 5. Changement d'onglet : glissement (Standard), écran qui se rallume (MFD). */
+  .page.fx-in { animation: fx-slide calc(.24s * var(--fx-t)) var(--fx-ease); }
+  .page.fx-in.fx-back { animation-name: fx-slide-back; }
+  @keyframes fx-slide { from { opacity: 0; transform: translateX(18px); } }
+  @keyframes fx-slide-back { from { opacity: 0; transform: translateX(-18px); } }
+  body.mfd .page.fx-in, body.mfd .page.fx-in.fx-back { position: relative; animation: fx-boot calc(.32s * var(--fx-t)) var(--fx-ease); }
+  @keyframes fx-boot { from { clip-path: inset(0 0 100% 0); filter: brightness(1.8); } 60% { filter: brightness(1.2); } to { clip-path: inset(0 0 0 0); } }
+  body.mfd .page.fx-in::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; pointer-events: none; z-index: 5;
+    background: var(--cyan); box-shadow: 0 0 12px var(--cyan);
+    animation: fx-sweep calc(.32s * var(--fx-t)) var(--fx-ease) forwards;
+  }
+  @keyframes fx-sweep { from { top: 0; opacity: 1; } to { top: 100%; opacity: 0; } }
+  body[data-maker="Drake"].mfd .page.fx-in { animation: fx-boot calc(.32s * var(--fx-t)) var(--fx-ease), fx-flicker .3s steps(2) 1; }
+  @keyframes fx-flicker { 50% { opacity: .55; } }
+
+  /* Réglage : Discrètes = seulement l'utile (jauge, danger) ; Aucune = rien. */
+  body[data-anim="soft"] .fx-ripple, body[data-anim="soft"] .page.fx-in::after { display: none; }
+  body[data-anim="soft"] .btn.fx-hit, body[data-anim="soft"] .page.fx-in { animation: none; }
+  body[data-anim="off"] .fx-ripple, body[data-anim="off"] .fx-hold, body[data-anim="off"] .page.fx-in::after { display: none; }
+  body[data-anim="off"] .btn, body[data-anim="off"] .page, body[data-anim="off"] .btn.armed::before { animation: none !important; transition: none !important; }
 </style>
 </head>
 <body>
@@ -497,6 +579,7 @@ function applyTheme() {
   const root = document.documentElement.style;
   root.setProperty('--cyan', hex);
   root.setProperty('--accent-rgb', [n >> 16, (n >> 8) & 255, n & 255].join(', '));
+  document.body.dataset.maker = THEMES[name] ? name : 'RSI';
 }
 function themeFromState(s) {
   const next = (s.onBoard && makerOf(s.ship)) || 'RSI';
@@ -605,6 +688,12 @@ const SERVER_KEYS = new Set(('esc minus equals backspace tab lbracket rbracket e
   + 'comma period slash rshift npmultiply lalt space capslock npminus npplus npperiod npenter rctrl npdivide ralt home up pgup left '
   + 'right end down pgdn insert delete printscreen scrolllock mouse1 mouse2 mouse3').split(' '));
 const keyOk = combo => combo.split('+').every(k => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k) || /^f([1-9]|1\d|2[0-4])$/.test(k));
+// Combinaisons à ne jamais envoyer (layout.json "eviter", ex. "*+f6" : prises par un autre logiciel).
+// Une action du jeu sur une telle touche bascule sur la touche de secours du bouton.
+let avoidRx = [];
+const setAvoid = list => { avoidRx = (list || []).map(p => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9+]+') + '$')); };
+const avoided = combo => avoidRx.some(r => r.test(combo));
+const keyUsable = combo => keyOk(combo) && !avoided(combo);
 const SC_MODS = ['lalt', 'ralt', 'lctrl', 'rctrl', 'lshift', 'rshift'];
 const SC_ALIAS = { np_add: 'npplus', np_subtract: 'npminus', np_multiply: 'npmultiply', np_divide: 'npdivide', np_period: 'npperiod', np_enter: 'npenter', print: 'printscreen', pgdown: 'pgdn', escape: 'esc' };
 function scKey(input) {
@@ -637,7 +726,7 @@ function applyBinds(layout, defaults, customXml) {
   const custom = parseCustom(customXml);
   const ids = name => name.includes('/') ? [name]
     : [...new Set([...Object.keys(custom), ...Object.keys(actions)].filter(k => k.endsWith('/' + name)))];
-  const report = { withAction: 0, unbound: [], missing: [] };
+  const report = { withAction: 0, unbound: [], missing: [], loneMods: [] };
   for (const p of layout.pages) for (const g of p.groups) for (const def of g.buttons) {
     if (!def.action) continue;
     report.withAction++;
@@ -646,7 +735,11 @@ function applyBinds(layout, defaults, customXml) {
     const info = list.map(id => actions[id]).find(Boolean);
     const mine = list.map(id => custom[id]).find(Boolean);
     const source = mine || list.map(id => actions[id]).find(a => a && a.keys.length);
-    const key = source && source.keys.find(keyOk);
+    // Une assignation perso réduite à un modificateur seul (ex. Alt gauche) est presque toujours
+    // une capture ratée dans les options du jeu : elle gênerait toutes les autres commandes.
+    const loneMod = k => source === mine && k.split('+').every(x => SC_MODS.includes(x));
+    if (source && source === mine && source.keys.some(loneMod)) report.loneMods.push(def.label + ' (' + prettyKeys(source.keys.find(loneMod)) + ')');
+    const key = source && source.keys.find(k => keyUsable(k) && !loneMod(k));
     if (info && info.label) def.gameLabel = info.label;
     if (key) def.keys = key;
     else if (def.keys) { def.unbound = true; report.unbound.push(def.label); }
@@ -727,6 +820,9 @@ function makeButton(def, opts = {}) {
     else if (mode === 'double') api('key', { a: 'double', k: def.keys });
     else { api('key', { a: 'down', k: def.keys }); cancels.add(cancel); }
     if (opts.onFire) opts.onFire();
+    // Animations après l'envoi : elles ne retardent jamais la touche.
+    fxPress(el, e);
+    if (mode === 'long') fxHold(el, (timing.lead || 0) + (def.ms || 800));
   });
 
   // Relâche locale sans rien envoyer (le serveur est prévenu par /api/release).
@@ -744,6 +840,54 @@ function makeButton(def, opts = {}) {
   return el;
 }
 
+// --- Animations ----------------------------------------------------------------
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animChoice = store.get('sc-anim') || (reducedMotion ? 'soft' : 'full');
+document.body.dataset.anim = animChoice;
+function fxPress(el, e) {
+  if (animChoice !== 'full') return;
+  const r = el.getBoundingClientRect();
+  const fx = document.createElement('span');
+  fx.className = 'fx-ripple';
+  fx.style.left = (e.clientX - r.left) + 'px';
+  fx.style.top = (e.clientY - r.top) + 'px';
+  fx.addEventListener('animationend', () => fx.remove(), { once: true });
+  el.append(fx);
+  el.classList.remove('fx-hit');
+  void el.offsetWidth; // relance l'animation sur des appuis rapprochés
+  el.classList.add('fx-hit');
+  setTimeout(() => fx.remove(), 2000);
+}
+function fxHold(el, ms) {
+  if (animChoice === 'off') return;
+  el.querySelectorAll('.fx-hold').forEach(x => x.remove());
+  const bar = document.createElement('span');
+  bar.className = 'fx-hold';
+  bar.style.animationDuration = ms + 'ms';
+  bar.addEventListener('animationend', () => {
+    bar.remove();
+    el.classList.remove('fx-done');
+    void el.offsetWidth;
+    el.classList.add('fx-done');
+  }, { once: true });
+  el.append(bar);
+}
+// Machine à écrire sur les titres des groupes (style MFD).
+function fxType(page) {
+  if (animChoice !== 'full' || styleChoice !== 'mfd') return;
+  for (const h of page.querySelectorAll('.group h2')) {
+    const full = h.dataset.full || h.textContent;
+    h.dataset.full = full;
+    let n = 0;
+    clearInterval(h._fx);
+    h._fx = setInterval(() => {
+      n += Math.max(1, Math.ceil(full.length / 10));
+      h.textContent = full.slice(0, n);
+      if (n >= full.length) { clearInterval(h._fx); h.textContent = full; }
+    }, 22);
+  }
+}
+
 function releaseAll() {
   for (const c of [...cancels]) c();
   api('release');
@@ -756,6 +900,7 @@ const NAV_ICONS = {
   'MFD': '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M7 21h10M12 17v4M7 8h4M7 12h7"/>',
   'Favoris': '<path d="M6 3h12v18l-6-4-6 4z"/>',
   'Journal': '<path d="M6 3h11l3 3v15H6z"/><path d="M9 9h8M9 13h8M9 17h5"/>',
+  'Carte': '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
   'Combat': '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   'Urgence': '<path d="M12 4L3 20h18zM12 10v4M12 17v.5"/>',
   'Minage': '<path d="M4 20l9-9M14 4c3 0 6 3 6 6l-3-1-4-4zM11 13l-2-2"/>',
@@ -896,24 +1041,42 @@ const DANGER_ACTIONS = /v_self_destruct|v_eject|v_emergency_exit|jettison/;
 let favorites = [];
 try { favorites = JSON.parse(store.get('sc-favs') || '[]'); } catch (e) { favorites = []; }
 const humanName = id => id.split('/').pop().replace(/^(v_|ui_|pl_|pc_)/, '').replace(/_/g, ' ');
-const cleanLabel = (label, id) => (label || humanName(id)).replace(/\\n/g, ' ').replace(/\s*\((appuyer|maintenir)\)/gi, '').trim();
+// Noms français des actions utiles absentes du menu des touches du jeu (le jeu ne leur donne aucun nom).
+const HIDDEN_NAMES = {
+  'mapui/mapui_action_planroute': 'Carte : tracer la route', 'mapui/mapui_action_clearroute': 'Carte : effacer la route',
+  'mapui/mapui_action_mylocation': 'Carte : ma position', 'mapui/mapui_action_goto_localmap': 'Carte : carte locale',
+  'mapui/mapui_action_goto_selection': 'Carte : aller à la sélection', 'mapui/mapui_action_step_back': 'Carte : retour',
+  'mapui/mapui_action_togglepin': 'Carte : épingler', 'mapui/mapui_action_toggle_view_entire_zone': 'Carte : toute la zone',
+  'mapui/mapui_cycle_section_forward': 'Carte : section suivante', 'mapui/mapui_cycle_section_backward': 'Carte : section précédente',
+  'mapui/mapui_cycle_zone_forward': 'Carte : zone suivante', 'mapui/mapui_cycle_zone_backward': 'Carte : zone précédente',
+  'spaceship_scanning/v_ui_prev_scan_tab': 'Scan : onglet précédent', 'spaceship_scanning/v_ui_next_scan_tab': 'Scan : onglet suivant',
+  'spaceship_scanning/v_ui_prev_scan_page': 'Scan : page précédente', 'spaceship_scanning/v_ui_next_scan_page': 'Scan : page suivante',
+  'spaceship_scanning/v_ui_prev_contact': 'Scan : contact précédent', 'spaceship_scanning/v_ui_next_contact': 'Scan : contact suivant',
+  'spaceship_scanning/v_ui_prev_contact_page': 'Scan : contacts, page précédente', 'spaceship_scanning/v_ui_next_contact_page': 'Scan : contacts, page suivante',
+  'spaceship_auto_weapons/v_weapon_toggle_ai': 'Armes automatiques : IA on/off',
+  'player/pc_conversation_option1': 'Dialogue : réponse 1', 'player/pc_conversation_option2': 'Dialogue : réponse 2',
+  'player/pc_conversation_option3': 'Dialogue : réponse 3', 'player/pc_conversation_option4': 'Dialogue : réponse 4',
+  'player/pc_conversation_option5': 'Dialogue : réponse 5',
+};
+const HIDDEN_GROUPS = { mapui: 'Carte (starmap)', spaceship_scanning: 'Véhicules : scan', spaceship_auto_weapons: 'Armes automatiques', player: 'À pied' };
+const cleanLabel = (label, id) => (label || HIDDEN_NAMES[id] || humanName(id)).replace(/\\n/g, ' ').replace(/\s*\((appuyer|maintenir)\)/gi, '').trim();
 // Une action sans touche dans le jeu reçoit une combinaison libre, mémorisée, à assigner dans les options du jeu.
-const FAV_POOL = ['ralt+f1', 'ralt+f2', 'ralt+f3', 'ralt+f4', 'ralt+f5', 'ralt+f6', 'ralt+f7', 'ralt+f8', 'ralt+f11', 'ralt+f12',
-  'lalt+f1', 'lalt+f2', 'lalt+f3', 'lalt+f4', 'lalt+f8', 'lalt+f11', 'lalt+f12',
+const FAV_POOL = ['ralt+f1', 'ralt+f2', 'ralt+f3', 'ralt+f4', 'ralt+f5', 'ralt+f7', 'ralt+f8', 'ralt+f12',
+  'lalt+f1', 'lalt+f2', 'lalt+f3', 'lalt+f4', 'lalt+f8', 'lalt+f12',
   'rctrl+npperiod', 'rctrl+npenter', 'ralt+npperiod', 'ralt+npenter', 'rshift+npperiod', 'rshift+npenter'];
 let favKeys = {};
 try { favKeys = JSON.parse(store.get('sc-fav-keys') || '{}'); } catch (e) { favKeys = {}; }
 function fallbackKey(id) {
   const actions = (gameDefaults && gameDefaults.actions) || {};
   const custom = parseCustom(gameCustomXml);
-  const own = (custom[id] || actions[id] || { keys: [] }).keys.find(keyOk);
+  const own = (custom[id] || actions[id] || { keys: [] }).keys.find(keyUsable);
   if (own) return null;
   if (favKeys[id]) return favKeys[id];
   const taken = new Set(Object.values(favKeys));
   for (const a of Object.values(actions)) a.keys.forEach(k => taken.add(k));
   for (const c of Object.values(custom)) c.keys.forEach(k => taken.add(k));
   for (const p of lastLayout.pages) for (const g of p.groups) for (const b of g.buttons) if (b.keys) taken.add(b.keys);
-  const free = FAV_POOL.find(k => !taken.has(k));
+  const free = FAV_POOL.find(k => !taken.has(k) && !avoided(k));
   if (!free) return null;
   favKeys[id] = free;
   store.set('sc-fav-keys', JSON.stringify(favKeys));
@@ -957,12 +1120,13 @@ function catalog() {
     const a = actions[id];
     const mine = custom[id];
     const keys = mine ? mine.keys : a.keys;
-    const key = keys.find(keyOk);
+    const key = keys.find(keyUsable);
     const label = cleanLabel(a.label, id);
     return {
-      id, label, group: a.group || id.split('/')[0], mode: (mine && mine.mode) || a.mode || '', key, raw: keys[0], mine: !!mine,
+      id, label, group: a.group || HIDDEN_GROUPS[id.split('/')[0]] || id.split('/')[0], mode: (mine && mine.mode) || a.mode || '', key, raw: keys[0], mine: !!mine,
+      hidden: !!a.hidden, en: !!a.en,
       used: used.has(id) || [...used].some(u => !u.includes('/') && id.endsWith('/' + u)),
-      text: fold(label + ' ' + a.group + ' ' + id),
+      text: fold(label + ' ' + a.group + ' ' + id + (a.hidden ? ' cache cachee hidden' : '') + (a.en ? ' anglais english' : '')),
     };
   });
   return catalogEntries;
@@ -983,8 +1147,11 @@ function renderCatalog() {
     main.append(node('b', '', e.label));
     const sub = node('small');
     sub.append(e.group + ' · ');
-    sub.append(e.key ? node('span', 'key', prettyKeys(e.key) + (e.mine ? ' (perso)' : '')) : node('span', 'none', e.raw ? 'touche non utilisable (' + e.raw + ')' : 'aucune touche : à assigner dans le jeu'));
+    sub.append(e.key ? node('span', 'key', prettyKeys(e.key) + (e.mine ? ' (perso)' : ''))
+      : node('span', 'none', e.raw ? (avoided(e.raw) ? 'touche évitée (' + e.raw + ') : à réassigner dans le jeu' : 'touche non utilisable (' + e.raw + ')') : e.hidden ? 'aucune touche, et absente du menu du jeu' : 'aucune touche : à assigner dans le jeu'));
     if (MODE_TEXT[e.mode]) sub.append(' · ' + MODE_TEXT[e.mode]);
+    if (e.hidden) sub.append(' · ', node('span', 'badge', 'cachée du menu'));
+    if (e.en) sub.append(' · ', node('span', 'badge', 'nom anglais en jeu'));
     if (e.used) sub.append(' · ', node('span', 'used', 'déjà dans le panneau'));
     main.append(sub);
     const fav = node('button', 'tool fav' + (favorites.includes(e.id) ? ' active' : ''), favorites.includes(e.id) ? '★' : '☆');
@@ -1174,8 +1341,20 @@ function render(layout) {
     return { page, tab };
   });
 
+  let current = -1;
   function show(i) {
     pages.forEach((p, j) => { p.page.hidden = j !== i; p.tab.classList.toggle('active', j === i); });
+    if (current >= 0 && current !== i) {
+      const pg = pages[i].page;
+      pg.classList.remove('fx-in', 'fx-back');
+      void pg.offsetWidth;
+      pg.classList.add('fx-in');
+      pg.classList.toggle('fx-back', i < current);
+      const done = ev => { if (ev.target !== pg) return; pg.classList.remove('fx-in', 'fx-back'); pg.removeEventListener('animationend', done); };
+      pg.addEventListener('animationend', done);
+      fxType(pg);
+    }
+    current = i;
     // Barre d'onglets défilante (téléphone debout) : l'onglet actif reste visible.
     pages[i].tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     store.set('sc-page', visible[i].name);
@@ -1253,6 +1432,21 @@ document.getElementById('modules').addEventListener('click', e => {
     styles.append(b);
   }
   menu.append(styles);
+  menu.append(node('h3', '', 'ANIMATIONS'));
+  const anims = node('div', 'themes');
+  for (const [id, text] of [['full', 'Complètes'], ['soft', 'Discrètes'], ['off', 'Aucune']]) {
+    const b = node('button', 'tool' + (animChoice === id ? ' active' : ''), text);
+    b.title = { full: 'Toutes les animations, selon le fabricant', soft: 'Seulement la jauge d\'appui long et l\'alerte danger', off: 'Aucune animation' }[id];
+    b.addEventListener('click', () => {
+      animChoice = id;
+      store.set('sc-anim', id);
+      document.body.dataset.anim = id;
+      menu.hidden = true;
+      toast('Animations : ' + text.toLowerCase(), 'info');
+    });
+    anims.append(b);
+  }
+  menu.append(anims);
   menu.append(node('h3', '', 'COULEURS'));
   const grid = node('div', 'themes');
   for (const name of ['auto', ...Object.keys(THEMES)]) {
@@ -1349,7 +1543,7 @@ function mergePerso(layout, text) {
     if (i >= 0) layout.pages[i] = p; else layout.pages.push(p);
   }
   if (Array.isArray(perso.masquer)) layout.pages = layout.pages.filter(p => !perso.masquer.includes(p.name));
-  for (const k of ['title', 'auto', 'layerPress']) if (perso[k]) layout[k] = perso[k];
+  for (const k of ['title', 'auto', 'layerPress', 'eviter']) if (perso[k]) layout[k] = perso[k];
 }
 let appVersion = '';
 Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-jeu.json', 'json'), optional('/actionmaps.xml', 'text'),
@@ -1360,9 +1554,11 @@ Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-je
     if (persoError) setTimeout(() => toast('perso/layout.json invalide : ' + persoError), 1500);
     gameDefaults = defaults;
     gameCustomXml = custom;
+    setAvoid(layout.eviter);
     const report = applyBinds(layout, defaults, custom);
     render(layout);
-    if (report.withAction && !defaults) toast('Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat', 'info');
+    if (report.loneMods.length) toast('Assigné à un modificateur seul dans le jeu, à refaire : ' + report.loneMods.slice(0, 3).join(', '));
+    else if (report.withAction && !defaults) toast('Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat', 'info');
     else if (report.missing.length) toast(report.missing.length + ' bouton(s) sans raccourci dans le jeu : ' + report.missing.slice(0, 3).join(', '), 'info');
     else if (report.unbound.length) toast(report.unbound.length + ' bouton(s) à assigner dans le jeu : ' + report.unbound.slice(0, 3).join(', '), 'info');
   })
