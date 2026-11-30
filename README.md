@@ -2,7 +2,7 @@
 
 Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envoie une touche au PC, comme si tu l'avais tapée au clavier.
 
-Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows. La tablette n'a besoin que d'un navigateur.
+Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
 ## Démarrage
 
@@ -54,6 +54,8 @@ Si la détection se trompe, ajoute `&vue=console` ou `&vue=tablette` à l'adress
 - Le bouton **⛶** passe en plein écran, ce qui libère la hauteur prise par la barre du navigateur.
 - **Vol** : un tableau de bord en quatre colonnes, dans l'ordre d'un vol. Systèmes, Pilotage, Navigation et Écrans, puis Atterrissage, avec au plus quatre rangées par colonne.
 - **Énergie** : une colonne par système, avec max, +, − et min dans le même ordre.
+- **MFD** : un pavé 3×3 de navigation, comme celui de la caméra.
+- **Emotes** : les catégories à gauche (en haut sur un téléphone debout), leurs emotes à droite.
 - **Caméra** : le sélecteur **Charger / Sauver / Optique** change le pavé de gauche. L'onglet s'ouvre sur Optique, et y revient après chaque sauvegarde pour éviter d'écraser une vue par erreur. Pour changer ce pavé par défaut, modifie `DEFAULT_PANEL` dans `panel.html` (`'load'`, `'save'` ou `'optics'`).
 - Quand une page défile (Perso par exemple), pose le doigt entre les boutons : un doigt posé sur un bouton envoie sa touche.
 
@@ -93,7 +95,7 @@ Pour choisir d'autres onglets, modifie la ligne `"auto"` de `layout.json` : `{ "
 
 Le jeu n'écrit rien quand tu t'assois dans un siège, seulement quand tu quittes le siège pilote. L'onglet ne peut donc pas suivre tes allers-retours entre le siège et la soute.
 
-Le journal est trouvé automatiquement s'il est dans un emplacement d'installation habituel. Sinon, indique son chemin :
+Le journal est trouvé automatiquement s'il est dans un emplacement d'installation habituel ou dans un dossier noté par le lanceur RSI, pour chaque canal installé (voir « PTU, EPTU et autres canaux du jeu »). Sinon, indique son chemin :
 
 ```bash
 Lancer.bat -GameLog "D:\Jeux\Roberts Space Industries\StarCitizen\LIVE\Game.log"
@@ -189,14 +191,31 @@ Le catalogue montre tout ce que le jeu permet d'assigner, mais certaines actions
 
 ## Onglet MFD
 
-Pilote les écrans du cockpit depuis la tablette :
+Pilote les écrans du cockpit depuis la tablette, avec un pavé 3×3 comme celui de la caméra :
 
-- **◀ Vue / Vue ▶** : change la vue de l'écran sélectionné (Alt + Q / Alt + E par défaut).
-- **Écran principal, gauche, droit** : choisit l'écran à piloter.
+```
+ ◀ Vue      ↑      Vue ▶
+   ←    Principal    →
+ Écran G.   ↓    Écran D.
+```
+
+- **Flèches** : déplacent la sélection dans l'écran (Ctrl droit + Page préc. / Page suiv. / Origine / Fin).
+- **◀ Vue / Vue ▶** : changent la vue de l'écran sélectionné (Alt gauche + Q / E par défaut).
+- **Principal, Écran G., Écran D.** : choisissent l'écran à piloter.
 - **Afficher la vue** : État perso, État cible, Scan, Réseau de ressources, Configuration, Communications, S.C.V.I., Diagnostics.
 - **Réparer tout**.
 
-Le jeu ne donne aucune touche par défaut à ces actions, sauf ◀ Vue et Vue ▶. Les autres utilisent Ctrl droit + F1 à F12 et Maj droite + F11 / F12, à assigner dans les options du jeu (voir « Boutons liés aux actions du jeu »).
+Le jeu ne donne aucune touche par défaut à ces actions, sauf ◀ Vue et Vue ▶. Les autres ont une combinaison de secours (Ctrl droit, Maj droite ou AltGr + touche F…), à ajouter d'un coup avec ⚙ > **Écrire les raccourcis dans le jeu…**, ou une par une dans les options du jeu. Aucune ne passe par F6 ni F11 (voir `"eviter"` dans « Dossier perso »).
+
+## Onglet Carte
+
+Pour la carte stellaire (F2) et le mode scan, avec des touches que le menu du jeu n'affiche pas :
+
+- **Carte stellaire** : tracer ou effacer la route, épingler, ma position, carte locale, aller à la sélection, retour, toute la zone, actions QT.
+- **Parcourir la carte** : section et zone précédentes ou suivantes.
+- **Scanner** : onglets, pages et contacts du mode scan.
+
+Le catalogue (⚙) marque ces actions « cachée du menu », et celles qui n'ont qu'un nom anglais en jeu « nom anglais en jeu ».
 
 ## Onglet Journal
 
@@ -213,6 +232,8 @@ En montant dans un vaisseau, le panneau prend la couleur de son constructeur : R
 Dans **⚙ → Couleurs**, tu peux imposer une palette ou revenir sur **Auto**.
 
 **⚙ → Style → MFD** donne au panneau l'allure d'un écran de cockpit : boutons à angles coupés, cadres en équerre, lignes de balayage et police d'affichage. Il suit la couleur du constructeur. **Standard** revient au style d'origine. Le choix est mémorisé sur chaque appareil. Les teintes se règlent dans `THEMES`, au début du script de `panel.html`.
+
+**⚙ → Animations** : onde ou balayage à l'appui, jauge qui se remplit pendant un appui long, bandes de danger sur une action armée, transition entre onglets. Chaque constructeur a son caractère : Drake saccadé, Origin lent et doux, Aegis net, etc. **Complètes**, **Discrètes** (seulement la jauge et l'alerte danger) ou **Aucune**, mémorisé sur chaque appareil. Une animation ne retarde jamais l'envoi de la touche.
 
 ## Onglets Minage et Recyclage
 
@@ -247,7 +268,8 @@ Tu obtiens ainsi tes propres commandes sans conflit avec le clavier.
 Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé au premier lancement. Les mises à jour n'y touchent jamais.
 
 - `token.txt` : ton jeton (le favori de ta tablette en dépend).
-- `cert.pfx` : ton certificat HTTPS.
+- `cert.pfx` : ton certificat HTTPS (sous Linux : `cert.pem` et `key.pem`).
+- `sauvegardes/` : les copies de `actionmaps.xml` faites avant chaque écriture des raccourcis dans le jeu.
 - `layout.json` (facultatif) : tes pages et boutons à toi. Une page portant le même nom qu'une page officielle la remplace, une page nouvelle s'ajoute, et `"masquer"` cache des onglets officiels :
 
 ```json
@@ -268,7 +290,7 @@ Si ce fichier contient une erreur, le panneau le signale au chargement et l'igno
 ## Donner le panneau à un ami
 
 1. Double-clique sur `Partager.bat` : il crée `SC-Panel-vX.Y.Z.zip` à côté du dossier `sc-panel`. L'archive contient tout le panneau, y compris les raccourcis du jeu, mais jamais ton dossier `perso`. Si Node.js est installé chez toi, les raccourcis sont relus avant d'être inclus.
-2. Ton ami décompresse l'archive où il veut, puis double-clique sur `Lancer.bat`. Au premier lancement, Windows demande d'autoriser PowerShell dans le pare-feu : il doit cocher **Réseaux privés**.
+2. Ton ami décompresse l'archive où il veut, puis double-clique sur `Lancer.bat`. Au premier lancement, Windows demande d'autoriser PowerShell dans le pare-feu : il doit cocher **Réseaux privés**. Sous Linux, il lance `sh Lancer.sh` (voir « Sous Linux »).
 3. Il ouvre l'adresse affichée sur sa tablette ou son téléphone, sur le même Wi-Fi que son PC.
 
 Rien à installer chez lui : PowerShell est fourni avec Windows, et les raccourcis du jeu sont dans l'archive. Le panneau trouve tout seul son `Game.log` et ses réglages de touches, et crée son jeton et son certificat.
@@ -282,6 +304,10 @@ Pour une nouvelle version, augmente le numéro dans `version.txt` avant de lance
 - **La tablette n'arrive pas à se connecter** : vérifie le pare-feu Windows (règle pour PowerShell sur le réseau privé) et que les deux appareils sont sur le même réseau.
 - **« ECHEC SendInput » dans la console** : le jeu tourne en administrateur. Lance `Lancer.bat` en administrateur aussi.
 - **Jeton invalide** : le jeton se trouve dans `perso/token.txt`. Supprime ce fichier pour en générer un nouveau.
+- **« SC Panel tourne déjà sur ce PC »** : un serveur est déjà ouvert (regarde dans la barre des tâches). Utilise-le, ou ferme-le avant de relancer.
+- **La souris ne pilote plus le vaisseau** : appuie sur F11 (bascule du curseur dans le jeu). Le panneau n'envoie jamais de combinaison avec F11.
+- **Le bandeau montre le mauvais canal (LIVE au lieu du PTU)** : le panneau suit le `Game.log` modifié le plus récemment ; il bascule quelques secondes après le lancement du canal.
+- **Linux : « Impossible d'ouvrir /dev/uinput »** : lance une fois `sh Autoriser-clavier.sh`, puis reconnecte-toi.
 
 ## Licence et contributions
 
