@@ -37,8 +37,8 @@ Le panneau trouve tout seul les canaux installés (LIVE, PTU, EPTU, HOTFIX, TECH
 
 Pour Star Citizen lancé via Wine, Proton, Lutris ou LUG Helper. Il faut seulement Python 3, déjà présent sur presque toutes les distributions.
 
-1. Une seule fois : `sh Autoriser-clavier.sh` (demande le mot de passe sudo), puis ferme ta session et reconnecte-toi. Le panneau envoie les touches par un clavier virtuel (`/dev/uinput`), vu comme un vrai clavier sous X11 comme sous Wayland ; ce script donne à ton compte le droit de l'utiliser, rien d'autre.
-2. `sh Lancer.sh`, puis ouvre l'adresse affichée sur la tablette, comme sous Windows.
+1. `sh Lancer.sh`, puis ouvre l'adresse affichée sur la tablette, comme sous Windows. Le panneau envoie les touches par un clavier virtuel (`/dev/uinput`), vu comme un vrai clavier sous X11 comme sous Wayland. Sur la plupart des distributions récentes (Ubuntu, Fedora...), une session ouverte sur le PC y a déjà droit.
+2. Seulement si la console affiche « Impossible d'ouvrir /dev/uinput » : `sh Autoriser-clavier.sh` une fois (demande le mot de passe sudo), puis ferme ta session et reconnecte-toi. Ce script donne à ton compte le droit d'utiliser le clavier virtuel, rien d'autre.
 
 Le jeu est cherché dans les préfixes Wine courants (`~/Games/star-citizen`, `~/.wine`, Steam/Proton, Lutris). Sinon : `sh Lancer.sh --game-log "/chemin/vers/StarCitizen/LIVE/Game.log"`. Simulation sans toucher au jeu : `sh Lancer.sh --dry-run`. L'adresse HTTPS (écran toujours allumé) demande `openssl`, presque toujours installé.
 
