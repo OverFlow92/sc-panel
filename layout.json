@@ -66,13 +66,17 @@
       "name": "MFD",
       "groups": [
         {
-          "name": "Écrans", "column": 1, "grid": 2,
+          "name": "Navigation MFD", "column": 1, "grid": 3,
           "buttons": [
             { "label": "◀ Vue", "action": "vehicle_mfd/v_mfd_interact_cycle_backwards_short", "keys": "lalt+q" },
+            { "label": "Haut", "action": "vehicle_mfd/v_mfd_movement_up_short", "keys": "rctrl+pgup", "icon": "up" },
             { "label": "Vue ▶", "action": "vehicle_mfd/v_mfd_interact_cycle_forwards_short", "keys": "lalt+e" },
-            { "label": "Écran principal", "action": "vehicle_mfd/v_mfd_soft_select_mfd_primary_short", "keys": "rctrl+f1", "wide": true },
-            { "label": "Écran gauche", "action": "vehicle_mfd/v_mfd_soft_select_cast_left_short", "keys": "rctrl+f2" },
-            { "label": "Écran droit", "action": "vehicle_mfd/v_mfd_soft_select_cast_right_short", "keys": "rctrl+f3" }
+            { "label": "Gauche", "action": "vehicle_mfd/v_mfd_movement_left_short", "keys": "rctrl+home", "icon": "left" },
+            { "label": "Principal", "action": "vehicle_mfd/v_mfd_soft_select_mfd_primary_short", "keys": "rctrl+f1", "color": "accent" },
+            { "label": "Droite", "action": "vehicle_mfd/v_mfd_movement_right_short", "keys": "rctrl+end", "icon": "right" },
+            { "label": "Écran G.", "action": "vehicle_mfd/v_mfd_soft_select_cast_left_short", "keys": "rctrl+f2" },
+            { "label": "Bas", "action": "vehicle_mfd/v_mfd_movement_down_short", "keys": "rctrl+pgdn", "icon": "down" },
+            { "label": "Écran D.", "action": "vehicle_mfd/v_mfd_soft_select_cast_right_short", "keys": "rctrl+f3" }
           ]
         },
         {
@@ -403,34 +407,81 @@
     },
     {
       "name": "Emotes",
+      "special": "emotes",
       "groups": [
         {
-          "name": "Un appui",
+          "name": "Salutations", "emoji": "👋",
           "buttons": [
-            { "label": "Au garde-à-vous", "keys": "rctrl+np1", "mode": "tap" },
-            { "label": "Approuver", "keys": "rctrl+np2", "mode": "tap" },
-            { "label": "Provocation", "keys": "rctrl+np3", "mode": "tap" },
-            { "label": "Encourager", "keys": "rctrl+np5", "mode": "tap" },
-            { "label": "Se vanter", "keys": "rctrl+np6", "mode": "tap" },
-            { "label": "Coucou", "keys": "rctrl+np8", "mode": "tap" },
-            { "label": "Siffler", "keys": "rctrl+np9", "mode": "tap" },
-            { "label": "Pointer", "keys": "rctrl+np0", "mode": "tap" },
-            { "label": "Rire", "keys": "rctrl+npplus", "mode": "tap" },
-            { "label": "Surpris", "keys": "rctrl+npminus", "mode": "tap" }
+            { "label": "Saluer", "action": "player_emotes/emote_greet", "emoji": "🤝", "keys": "rctrl+np8", "mode": "double" },
+            { "label": "Coucou", "action": "player_emotes/emote_wave", "emoji": "👋", "keys": "rctrl+np8" },
+            { "label": "Salut militaire", "action": "player_emotes/emote_salute", "emoji": "🫡", "keys": "rctrl+np1", "mode": "double" },
+            { "label": "Garde-à-vous", "action": "player_emotes/emote_attention", "emoji": "🧍", "keys": "rctrl+np1" },
+            { "label": "Révérence", "action": "player_emotes/emote_bow", "emoji": "🙇", "keys": "rctrl+np4" },
+            { "label": "Repos", "action": "player_emotes/emote_atease", "emoji": "😌", "keys": "rctrl+np4", "mode": "double" }
           ]
         },
         {
-          "name": "Double frappe",
+          "name": "Bonne humeur", "emoji": "😄",
           "buttons": [
-            { "label": "Saluer (2)", "keys": "rctrl+np1", "mode": "double" },
-            { "label": "Désapprouver", "keys": "rctrl+np2", "mode": "double" },
-            { "label": "Menacer", "keys": "rctrl+np3", "mode": "double" },
-            { "label": "Applaudir", "keys": "rctrl+np5", "mode": "double" },
-            { "label": "Muscle", "keys": "rctrl+np6", "mode": "double" },
-            { "label": "Saluer", "keys": "rctrl+np8", "mode": "double" },
-            { "label": "Flirter", "keys": "rctrl+np0", "mode": "double" },
-            { "label": "Pleurer", "keys": "rctrl+npplus", "mode": "double" },
-            { "label": "Viens", "keys": "rctrl+npminus", "mode": "double" }
+            { "label": "D’accord", "action": "player_emotes/emote_agree", "emoji": "👍", "keys": "rctrl+np2" },
+            { "label": "Hourra", "action": "player_emotes/emote_cheer", "emoji": "🙌", "keys": "rctrl+np5" },
+            { "label": "Applaudir", "action": "player_emotes/emote_clap", "emoji": "👏", "keys": "rctrl+np5", "mode": "double" },
+            { "label": "Rire", "action": "player_emotes/emote_laugh", "emoji": "😂", "keys": "rctrl+npplus" },
+            { "label": "Bisou", "action": "player_emotes/emote_flirt", "emoji": "😘", "keys": "rctrl+np0", "mode": "double" },
+            { "label": "Muscles", "action": "player_emotes/emote_flex", "emoji": "💪", "keys": "rctrl+np6", "mode": "double" },
+            { "label": "Jubiler", "action": "player_emotes/emote_gloat", "emoji": "😏", "keys": "rctrl+np6" },
+            { "label": "Danser", "action": "player_emotes/emote_dance", "emoji": "💃", "keys": "rctrl+np7" }
+          ]
+        },
+        {
+          "name": "Mauvaise humeur", "emoji": "😠",
+          "buttons": [
+            { "label": "Désaccord", "action": "player_emotes/emote_disagree", "emoji": "👎", "keys": "rctrl+np2", "mode": "double" },
+            { "label": "Colère", "action": "player_emotes/emote_angry", "emoji": "😠", "keys": "rctrl+npmultiply" },
+            { "label": "Pleurer", "action": "player_emotes/emote_cry", "emoji": "😭", "keys": "rctrl+npplus", "mode": "double" },
+            { "label": "Échec", "action": "player_emotes/emote_failure", "emoji": "🤦", "keys": "rctrl+npmultiply", "mode": "double" },
+            { "label": "Ennui", "action": "player_emotes/emote_bored", "emoji": "🥱", "keys": "rctrl+npdivide" },
+            { "label": "Surprise", "action": "player_emotes/emote_gasp", "emoji": "😮", "keys": "rctrl+npminus" },
+            { "label": "Odeur", "action": "player_emotes/emote_smell", "emoji": "🤢", "keys": "rctrl+insert", "mode": "double" },
+            { "label": "Rot", "action": "player_emotes/emote_burp", "emoji": "😮‍💨", "keys": "rctrl+insert" }
+          ]
+        },
+        {
+          "name": "Provocation", "emoji": "😈",
+          "buttons": [
+            { "label": "Provoquer", "action": "player_emotes/emote_taunt", "emoji": "😜", "keys": "rctrl+np9", "mode": "double" },
+            { "label": "Menacer", "action": "player_emotes/emote_threaten", "emoji": "👊", "keys": "rctrl+np3", "mode": "double" },
+            { "label": "Vulgaire", "action": "player_emotes/emote_rude", "emoji": "🖕", "keys": "rctrl+np3" },
+            { "label": "Froussard", "action": "player_emotes/emote_chicken", "emoji": "🐔", "keys": "rctrl+npenter" },
+            { "label": "Blabla", "action": "player_emotes/emote_blah", "emoji": "💬", "keys": "rctrl+npenter", "mode": "double" }
+          ]
+        },
+        {
+          "name": "Communication", "emoji": "📣",
+          "buttons": [
+            { "label": "Viens", "action": "player_emotes/emote_come", "emoji": "🫴", "keys": "rctrl+npminus", "mode": "double" },
+            { "label": "Attendre", "action": "player_emotes/emote_wait", "emoji": "✋", "keys": "rctrl+npperiod" },
+            { "label": "Pointer", "action": "player_emotes/emote_point", "emoji": "👉", "keys": "rctrl+np0" },
+            { "label": "Siffler", "action": "player_emotes/emote_whistle", "emoji": "😗", "keys": "rctrl+np9" },
+            { "label": "Lancement OK", "action": "player_emotes/emote_launch", "emoji": "🚀", "keys": "rctrl+npperiod", "mode": "double" }
+          ]
+        },
+        {
+          "name": "Pause", "emoji": "💤",
+          "buttons": [
+            { "label": "S’asseoir", "action": "player_emotes/emote_sit", "emoji": "🪑", "keys": "rctrl+np7", "mode": "double" },
+            { "label": "Dormir", "action": "player_emotes/emote_sleep", "emoji": "😴", "keys": "rctrl+npdivide", "mode": "double" }
+          ]
+        },
+        {
+          "name": "Signaux", "emoji": "🎯",
+          "buttons": [
+            { "label": "En avant", "action": "player_emotes/emote_cs_forward", "emoji": "⬆️", "keys": "rctrl+delete" },
+            { "label": "Stop", "action": "player_emotes/emote_cs_stop", "emoji": "🛑", "keys": "rctrl+delete", "mode": "double" },
+            { "label": "À gauche", "action": "player_emotes/emote_cs_left", "emoji": "⬅️", "keys": "rshift+insert" },
+            { "label": "À droite", "action": "player_emotes/emote_cs_right", "emoji": "➡️", "keys": "rshift+insert", "mode": "double" },
+            { "label": "Oui", "action": "player_emotes/emote_cs_yes", "emoji": "✅", "keys": "rshift+delete" },
+            { "label": "Non", "action": "player_emotes/emote_cs_no", "emoji": "❌", "keys": "rshift+delete", "mode": "double" }
           ]
         }
       ]
@@ -474,15 +525,6 @@
             { "label": "Perso 26", "keys": "rshift+npminus" },
             { "label": "Perso 27", "keys": "rshift+npmultiply" },
             { "label": "Perso 28", "keys": "rshift+npdivide" }
-          ]
-        },
-        {
-          "name": "Ctrl droit (non pris par les emotes)",
-          "buttons": [
-            { "label": "Perso 29", "keys": "rctrl+np4" },
-            { "label": "Perso 30", "keys": "rctrl+np7" },
-            { "label": "Perso 31", "keys": "rctrl+npmultiply" },
-            { "label": "Perso 32", "keys": "rctrl+npdivide" }
           ]
         },
         {

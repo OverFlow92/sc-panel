@@ -1,0 +1,365 @@
+<title>SC Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Share+Tech+Mono&display=swap">
+<style>
+  /* Mise en page : une console de cockpit. Bandeau d'écran en tête (maquette vivante du panneau),
+     puis des « écrans » de bord successifs, encadrés de coins en équerre comme le style MFD.
+     Thème unique, sombre, assumé : c'est l'univers du panneau. */
+  :root {
+    color-scheme: dark;
+    --hull: #070b10;        /* fond de coque */
+    --panel: #0d141c;       /* écran éteint */
+    --panel-2: #121c27;
+    --line: #1e2b38;
+    --ink: #dce8f0;         /* texte principal */
+    --muted: #7d90a0;
+    --accent: #3cc8f5;      /* couleur du fabricant (RSI par défaut) */
+    --accent-rgb: 60, 200, 245;
+    --amber: #f5b53c;
+    --red: #f2564b;
+    --green: #3ddc84;
+    --display: "Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "Share Tech Mono", ui-monospace, Consolas, monospace;
+  }
+  html { background: var(--hull); }
+  body { background: var(--hull); color: var(--ink); font: 16px/1.6 var(--body); }
+  * { box-sizing: border-box; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  section { padding-block: 56px; border-top: 1px solid var(--line); }
+  h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: .01em; }
+  h2 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; }
+  h3 { font-size: 19px; line-height: 1.25; }
+  p { margin: 0; max-width: 65ch; }
+  .eyebrow { font: 13px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+  .lead { color: var(--muted); font-size: 17px; }
+  .head { display: grid; gap: 10px; margin-bottom: 28px; }
+  kbd { font: 13px var(--mono); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), .4); padding: 1px 6px; white-space: nowrap; }
+  code { font: 14px var(--mono); color: var(--accent); }
+
+  /* Cadre MFD : angles coupés + équerres, réutilisé partout. */
+  .mfd { position: relative; background: linear-gradient(180deg, rgba(var(--accent-rgb), .06), rgba(var(--accent-rgb), .015)), var(--panel);
+    border: 1px solid rgba(var(--accent-rgb), .22);
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+  .mfd::before, .mfd::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--accent); pointer-events: none; }
+  .mfd::before { top: 6px; right: 6px; border-left: 0; border-bottom: 0; }
+  .mfd::after { bottom: 6px; left: 6px; border-right: 0; border-top: 0; }
+
+  /* --- Bandeau d'ouverture ------------------------------------------------ */
+  .hero { padding-block: 48px 56px; border-top: 0;
+    background: radial-gradient(1000px 420px at 75% 0%, rgba(var(--accent-rgb), .13), transparent 70%); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px; align-items: center; }
+  .brand { font: 700 clamp(48px, 8vw, 88px)/0.95 var(--display); letter-spacing: .04em; color: var(--ink); }
+  .brand span { color: var(--accent); text-shadow: 0 0 28px rgba(var(--accent-rgb), .55); }
+  .hero p.lead { margin-top: 18px; font-size: 19px; color: var(--ink); }
+  .hero p.sub { margin-top: 12px; color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .tag { font: 13px var(--mono); color: var(--muted); border: 1px solid var(--line); padding: 4px 10px; }
+  .tag b { color: var(--accent); font-weight: 400; }
+
+  /* Maquette du panneau */
+  .mock { padding: 14px; display: grid; gap: 12px; }
+  .mock-bar { display: flex; align-items: center; gap: 10px; font: 12px var(--mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .mock-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .mock-bar .ship { color: var(--ink); }
+  .mock-bar .zone { margin-left: auto; color: var(--green); border: 1px solid rgba(61, 220, 132, .45); padding: 1px 6px; }
+  .mock-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .mock-tabs span { font: 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: rgba(var(--accent-rgb), .55); padding: 6px 9px; border: 1px solid transparent; white-space: nowrap; }
+  .mock-tabs span.on { color: var(--accent); border-color: rgba(var(--accent-rgb), .5); background: rgba(var(--accent-rgb), .1); }
+  .mock-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .key { position: relative; min-height: 58px; display: grid; place-items: center; gap: 2px; padding: 6px 4px; text-align: center;
+    font: 600 14px var(--display); color: var(--ink); cursor: pointer; background: linear-gradient(180deg, rgba(var(--accent-rgb), .12), rgba(var(--accent-rgb), .03));
+    border: 1px solid rgba(var(--accent-rgb), .3); clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    transition: background .12s; overflow: hidden; }
+  .key small { display: block; font: 10px var(--mono); color: rgba(var(--accent-rgb), .65); letter-spacing: .04em; }
+  .key svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .key.accent { border-color: var(--accent); color: var(--accent); }
+  .key.warn { border-color: rgba(245, 181, 60, .6); background: linear-gradient(180deg, rgba(245, 181, 60, .14), rgba(245, 181, 60, .03)); }
+  .key.danger { border-color: rgba(242, 86, 75, .7); background: linear-gradient(180deg, rgba(242, 86, 75, .16), rgba(242, 86, 75, .03)); }
+  .key:hover { background: rgba(var(--accent-rgb), .2); }
+  .key.hit::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(var(--accent-rgb), .9) 50%, transparent 60%) 0 -100% / 100% 200% no-repeat;
+    animation: scan .35s ease-out forwards; }
+  @keyframes scan { to { background-position: 0 100%; opacity: 0; } }
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+  .views .key { min-height: 44px; font-size: 13px; }
+  .mock-log { font: 12px var(--mono); color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; display: flex; gap: 8px; min-width: 0; }
+  .mock-log b { color: var(--accent); font-weight: 400; }
+  .mock-log span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .makers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .makers .lbl { font: 12px var(--mono); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-right: 4px; }
+  .maker { font: 13px var(--mono); color: var(--ink); background: transparent; border: 1px solid var(--line); padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .maker i { width: 9px; height: 9px; display: inline-block; }
+  .maker[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+  /* --- Chiffres ---------------------------------------------------------------- */
+  .figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .fig { background: var(--panel); padding: 18px 16px; display: grid; gap: 4px; }
+  .fig b { font: 600 32px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .fig span { color: var(--muted); font-size: 14px; }
+
+  /* --- Étapes ------------------------------------------------------------------ */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
+  .step { padding: 22px 20px 20px; display: grid; gap: 10px; align-content: start; }
+  .step .n { font: 13px var(--mono); color: var(--accent); letter-spacing: .14em; }
+  .step p { color: var(--muted); font-size: 15px; }
+
+  /* --- Onglets ----------------------------------------------------------------- */
+  .tabs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .tab { background: var(--panel); padding: 16px 18px; display: grid; gap: 6px; align-content: start; }
+  .tab h3 { font-size: 17px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .tab h3 small { font: 12px var(--mono); color: var(--muted); font-weight: 400; }
+  .tab p { color: var(--muted); font-size: 14px; }
+  .tab.new h3 small { color: var(--amber); }
+
+  /* --- Atouts ------------------------------------------------------------------ */
+  .feat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .feat .mfd { padding: 22px 22px 20px; display: grid; gap: 10px; align-content: start; }
+  .feat p { color: var(--muted); font-size: 15px; }
+
+  .rules { display: grid; gap: 0; border: 1px solid var(--line); }
+  .rule { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .rule:first-child { border-top: 0; }
+  .rule b { font-family: var(--display); font-weight: 600; color: var(--ink); }
+  .rule span { color: var(--muted); font-size: 15px; }
+  .rule.key-rule b { color: var(--green); }
+
+  /* --- État du projet ------------------------------------------------------------ */
+  .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .status .mfd { padding: 20px; display: grid; gap: 12px; align-content: start; }
+  .chip { font: 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; justify-self: start; border: 1px solid; }
+  .chip.ok { color: var(--green); border-color: rgba(61, 220, 132, .5); }
+  .chip.wip { color: var(--amber); border-color: rgba(245, 181, 60, .5); }
+  .chip.next { color: var(--muted); border-color: var(--line); }
+  .status ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; display: grid; gap: 6px; }
+  .status li::marker { color: var(--accent); }
+
+  footer { border-top: 1px solid var(--line); padding-block: 32px 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: grid; gap: 10px; }
+  footer b { color: var(--ink); font-family: var(--display); }
+
+  @media (max-width: 860px) {
+    .hero-grid, .feat, .status { grid-template-columns: 1fr; }
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .figures .fig:last-child { grid-column: span 2; }
+    .steps { grid-template-columns: 1fr; }
+    .rule { grid-template-columns: 1fr; gap: 4px; }
+  }
+  @media (max-width: 460px) {
+    .mock-body { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .key.hit::after { animation: none; display: none; } }
+</style>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">Star Citizen · panneau tactile maison</div>
+      <h1 class="brand">SC <span>PANEL</span></h1>
+      <p class="lead">Ta tablette ou ton téléphone devient un tableau de bord de cockpit : tu touches un bouton, le PC envoie la touche au jeu.</p>
+      <p class="sub">Sur le même réseau que le PC, sans rien installer : pas d'application, pas de Node.js, juste un navigateur et un double-clic sur <code>Lancer.bat</code>.</p>
+      <div class="tags">
+        <span class="tag">version <b>1.1.0</b></span>
+        <span class="tag">jeu <b>4.10</b></span>
+        <span class="tag">par <b>OverFlow92</b></span>
+      </div>
+    </div>
+
+    <div class="mfd mock" aria-label="Maquette de l'onglet MFD du panneau">
+      <div class="mock-bar"><span class="dot"></span><span class="ship">RSI Aurora Mk II</span><span class="zone">Armistice</span></div>
+      <div class="mock-tabs"><span>Vol</span><span class="on">MFD</span><span>Énergie</span><span>Combat</span><span>Carte</span><span>Emotes</span></div>
+      <div class="mock-body">
+        <div class="pad" id="pad">
+          <button class="key" data-k="Alt G + Q">◀ Vue</button>
+          <button class="key" data-k="Ctrl D + Page préc." aria-label="Haut"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button class="key" data-k="Alt G + E">Vue ▶</button>
+          <button class="key" data-k="Ctrl D + Origine" aria-label="Gauche"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+          <button class="key accent" data-k="Ctrl D + F1">Principal</button>
+          <button class="key" data-k="Ctrl D + Fin" aria-label="Droite"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <button class="key" data-k="Ctrl D + F2">Écran G.</button>
+          <button class="key" data-k="Ctrl D + Page suiv." aria-label="Bas"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+          <button class="key" data-k="Ctrl D + F3">Écran D.</button>
+        </div>
+        <div class="views">
+          <button class="key" data-k="Ctrl D + F4">État perso<small>R-CTRL + F4</small></button>
+          <button class="key" data-k="Ctrl D + F5">État cible<small>R-CTRL + F5</small></button>
+          <button class="key" data-k="Maj G + F8">Scan<small>L-MAJ + F8</small></button>
+          <button class="key" data-k="AltGr + F7">S.C.V.I.<small>ALTGR + F7</small></button>
+          <button class="key warn" data-k="Maj D + F12">Réparer tout<small>R-MAJ + F12</small></button>
+          <button class="key danger" data-k="(confirmation)">Éjection<small>2 APPUIS</small></button>
+        </div>
+      </div>
+      <div class="mock-log"><b>▲</b><span id="log">Touche un bouton de la maquette</span></div>
+      <div class="makers" id="makers"><span class="lbl">Couleurs</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <div class="figures">
+        <div class="fig"><b>13</b><span>onglets</span></div>
+        <div class="fig"><b>246</b><span>boutons prêts à l'emploi</span></div>
+        <div class="fig"><b>1 104</b><span>actions du jeu reconnues</span></div>
+        <div class="fig"><b>40</b><span>emotes classées</span></div>
+        <div class="fig"><b>8</b><span>palettes de fabricants</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Mise en route</div>
+        <h2>Trois gestes, et le cockpit est sur la tablette</h2>
+      </div>
+      <div class="steps">
+        <div class="step mfd"><span class="n">ÉTAPE 1</span><h3>Lancer le serveur</h3><p>Double-clic sur <code>Lancer.bat</code> sur le PC de jeu. Une console affiche l'adresse à ouvrir et le journal des touches envoyées.</p></div>
+        <div class="step mfd"><span class="n">ÉTAPE 2</span><h3>Ouvrir l'adresse</h3><p>Sur la tablette ou le téléphone, ouvre l'adresse affichée (même Wi-Fi). Ajoute-la à l'écran d'accueil : elle se lance en plein écran comme une application.</p></div>
+        <div class="step mfd"><span class="n">ÉTAPE 3</span><h3>Jouer</h3><p>Chaque bouton envoie sa touche au jeu. En montant à bord, le panneau passe tout seul sur l'onglet Vol et prend la couleur du fabricant du vaisseau.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Les onglets</div>
+        <h2>Un écran par poste de travail</h2>
+        <p class="lead">Rangés comme dans un vrai cockpit : le train d'atterrissage est avec l'atterrissage, les contre-mesures avec le combat.</p>
+      </div>
+      <div class="tabs-grid">
+        <div class="tab"><h3>Vol <small>28 boutons</small></h3><p>Flight Ready, alimentation, moteurs, quantique, découplé, train, portes, ailes repliables, vision nocturne.</p></div>
+        <div class="tab new"><h3>MFD <small>pavé 3×3</small></h3><p>Naviguer dans les écrans du cockpit avec une croix, choisir l'écran, afficher l'une des 8 vues, réparer tout.</p></div>
+        <div class="tab"><h3>Énergie <small>13 boutons</small></h3><p>Moteurs, boucliers et armes en colonnes : max, +, −, min. Appui long pour aller au bout.</p></div>
+        <div class="tab"><h3>Combat <small>18 boutons</small></h3><p>Leurres, bruit, ciblage, cardans, et passage d'une tourelle à distance à l'autre.</p></div>
+        <div class="tab"><h3>Carte <small>21 boutons</small></h3><p>Tracer ou effacer une route, ma position, parcourir les zones, et naviguer dans le scanner.</p></div>
+        <div class="tab"><h3>Urgence <small>7 boutons</small></h3><p>Éjection, sortie d'urgence, autodestruction : deux appuis obligatoires, bandes rouges qui défilent.</p></div>
+        <div class="tab"><h3>Minage · Recyclage <small>à la demande</small></h3><p>Affichés seulement dans les vaisseaux concernés. Le bouton Override les force en cas de doute.</p></div>
+        <div class="tab"><h3>Journal <small>lu dans le jeu</small></h3><p>Missions, gains et dépenses en aUEC, sauts quantiques. Accepter ou refuser une invitation, couper une notification qui boucle.</p></div>
+        <div class="tab"><h3>Caméra <small>vues 1 à 9</small></h3><p>Charger et sauvegarder des vues, déplacer la caméra, optique : champ de vision et profondeur.</p></div>
+        <div class="tab new"><h3>Emotes <small>7 catégories</small></h3><p>Les 40 emotes du jeu avec leur icône : salutations, bonne et mauvaise humeur, provocation, signaux tactiques.</p></div>
+        <div class="tab"><h3>VR · Perso · Favoris</h3><p>Réalité virtuelle, combinaisons libres à assigner soi-même, et tes boutons préférés tirés du catalogue.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Sous le capot</div>
+        <h2>Il connaît tes touches mieux que toi</h2>
+      </div>
+      <div class="feat">
+        <div class="mfd"><h3>Lu directement dans le jeu</h3><p>Le panneau lit les raccourcis officiels dans <code>Data.p4k</code> et tes réglages perso dans <code>actionmaps.xml</code>. Un bouton suit ta touche, même si tu l'as changée, et respecte le type d'appui attendu : bref, long ou double.</p></div>
+        <div class="mfd"><h3>Écrit les raccourcis manquants</h3><p>Une action sans touche ? Menu ⚙ › <em>Écrire les raccourcis dans le jeu</em> : aperçu, jeu fermé obligatoire, sauvegarde datée avant chaque écriture, restauration en un clic.</p></div>
+        <div class="mfd"><h3>Catalogue des 1 104 actions</h3><p>Recherche en français avec synonymes, y compris les actions cachées du menu du jeu. Une étoile ajoute l'action à tes Favoris sur cet appareil.</p></div>
+        <div class="mfd"><h3>Évite les touches piégées</h3><p>Les combinaisons avec <kbd>F6</kbd> (prises par d'autres logiciels) et <kbd>F11</kbd> (le jeu y bascule le curseur et bloque le pilotage) ne sont jamais envoyées.</p></div>
+        <div class="mfd"><h3>Bandeau d'infos en direct</h3><p>Vaisseau, lieu, juridiction, zone armistice, dernières notifications : tout vient du <code>Game.log</code>, relu en continu.</p></div>
+        <div class="mfd"><h3>Couleurs et style</h3><p>Huit palettes de fabricants (RSI, Anvil, Aegis, Drake, MISC, Origin, Crusader, Argo), choisies automatiquement selon le vaisseau, style Standard ou MFD, animations propres à chaque marque.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Règles de conduite</div>
+        <h2>Ce que le panneau ne fera jamais</h2>
+      </div>
+      <div class="rules">
+        <div class="rule key-rule"><b>Bloquer les armes</b><span>Les commandes d'armes restent actives partout, même en zone armistice : quand une safe zone déraille, il faut pouvoir se défendre.</span></div>
+        <div class="rule key-rule"><b>Laisser une touche coincée</b><span>Bouton Relâcher toujours visible, et relâchement automatique de tout si la tablette ne donne plus de nouvelles pendant 3 secondes.</span></div>
+        <div class="rule key-rule"><b>Écouter n'importe qui</b><span>Chaque PC a son propre jeton : sans lui, le serveur refuse les commandes.</span></div>
+        <div class="rule key-rule"><b>Effacer tes réglages</b><span>Ton dossier <code>perso</code> (jeton, certificat, pages à toi) est conservé à chaque mise à jour et n'est jamais partagé.</span></div>
+        <div class="rule key-rule"><b>Demander d'installer quoi que ce soit</b><span>Tout tourne avec PowerShell, présent sur chaque Windows. L'archive partagée contient déjà les raccourcis du jeu.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Où en est le projet</div>
+        <h2>Version 1.1.0, et la suite sur l'établi</h2>
+      </div>
+      <div class="status">
+        <div class="mfd">
+          <span class="chip ok">Publié · 1.1.0</span>
+          <ul>
+            <li>13 onglets, catalogue, favoris, journal</li>
+            <li>Onglet Carte et actions cachées du jeu</li>
+            <li>Animations par fabricant, réglage dans ⚙</li>
+            <li>Touches F6 et F11 évitées, correctif F4</li>
+            <li>Archive de partage et dossier perso</li>
+          </ul>
+        </div>
+        <div class="mfd">
+          <span class="chip wip">Prêt, en test</span>
+          <ul>
+            <li>Pavé 3×3 de navigation MFD</li>
+            <li>Écriture des raccourcis dans le jeu, avec sauvegarde</li>
+            <li>Emotes en 7 catégories avec icônes</li>
+            <li>Double appui géré à l'écriture</li>
+          </ul>
+        </div>
+        <div class="mfd">
+          <span class="chip next">Plus tard</span>
+          <ul>
+            <li>Tests en jeu des tourelles et invitations</li>
+            <li>Prix du commerce (UEX)</li>
+            <li>Partage de mission en un bouton</li>
+            <li>Affichage dans un casque Quest 3S</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>SC Panel</b> · © 2026 OverFlow92 · <a href="https://github.com/OverFlow92" target="_blank" rel="noopener">github.com/OverFlow92</a></p>
+    <p>Licence PolyForm Noncommercial 1.0.0 : libre pour jouer, interdit de le revendre. Les contributions sont bienvenues, relues une par une et créditées.</p>
+    <p>Projet de fan, non affilié à Cloud Imperium Games ni à Roberts Space Industries. Star Citizen® est une marque de Cloud Imperium Rights LLC.</p>
+  </div>
+</footer>
+
+<script>
+  const MAKERS = { RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d', MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f' };
+  const SHIPS = { RSI: 'RSI Aurora Mk II', Anvil: 'Anvil Carrack', Aegis: 'Aegis Gladius', Drake: 'Drake Cutlass Black', MISC: 'MISC Freelancer', Origin: 'Origin 400i', Crusader: 'Crusader C2 Hercules', Argo: 'Argo MOLE' };
+  const box = document.getElementById('makers');
+  function setMaker(name) {
+    const hex = MAKERS[name], n = parseInt(hex.slice(1), 16);
+    const root = document.documentElement.style;
+    root.setProperty('--accent', hex);
+    root.setProperty('--accent-rgb', [n >> 16, (n >> 8) & 255, n & 255].join(', '));
+    document.querySelector('.mock-bar .ship').textContent = SHIPS[name];
+    box.querySelectorAll('.maker').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === name)));
+    try { localStorage.setItem('scp-maker', name); } catch (e) {}
+  }
+  for (const name of Object.keys(MAKERS)) {
+    const b = document.createElement('button');
+    b.className = 'maker'; b.dataset.m = name; b.type = 'button';
+    const i = document.createElement('i'); i.style.background = MAKERS[name];
+    b.append(i, name);
+    b.addEventListener('click', () => setMaker(name));
+    box.append(b);
+  }
+  let saved = 'RSI';
+  try { saved = localStorage.getItem('scp-maker') || 'RSI'; } catch (e) {}
+  setMaker(MAKERS[saved] ? saved : 'RSI');
+
+  const log = document.getElementById('log');
+  document.querySelectorAll('.mock .key').forEach(k => k.addEventListener('click', () => {
+    k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
+    const name = k.getAttribute('aria-label') || k.childNodes[0].textContent.trim();
+    log.textContent = k.classList.contains('danger') ? 'Éjection : appuie une seconde fois pour confirmer' : name + ' → ' + k.dataset.k;
+  }));
+</script>

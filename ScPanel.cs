@@ -562,10 +562,13 @@ public static class ScPanel
                             int.TryParse(h.Substring(i + 1).Trim(), out length);
                     }
                     if (h == null) return;
-                    for (int i = 0; i < length; i++) if (input.ReadByte() < 0) return;
+                    // Corps limité à 2 Mo (actionmaps.xml en fait quelques dizaines de Ko).
+                    if (length > 2 * 1024 * 1024) { Reply(s, 413, "trop gros"); return; }
+                    var body = new byte[length];
+                    for (int i = 0; i < length; i++) { int b = input.ReadByte(); if (b < 0) return; body[i] = (byte)b; }
 
                     // Les réponses partent directement sur le socket, la lecture reste bufferisée.
-                    Route(s, parts[0], parts[1]);
+                    Route(s, parts[0], parts[1], body);
                 }
             }
         }
@@ -595,7 +598,7 @@ public static class ScPanel
         }
     }
 
-    static void Route(Stream s, string method, string target)
+    static void Route(Stream s, string method, string target, byte[] body)
     {
         string path = target, query = "";
         int qi = target.IndexOf('?');
@@ -625,6 +628,8 @@ public static class ScPanel
         // La tablette interroge l'état chaque seconde, ce qui sert aussi de battement.
         if (path == "/api/state") { Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(StateJson())); return; }
         if (path == "/api/release") { ReleaseAll("demande de la tablette"); Reply(s, 200, "ok"); return; }
+        if (path == "/api/binds/write") { WriteBinds(s, q, body); return; }
+        if (path == "/api/binds/restore") { RestoreBinds(s); return; }
         if (path != "/api/key") { Reply(s, 404, "introuvable"); return; }
 
         string action, combo, error;
@@ -718,7 +723,80 @@ public static class ScPanel
     static string UserActionMaps()
     {
         if (LogPath == null) return null;
-        return Path.Combine(Path.GetDirectoryName(LogPath), "user", "client", "0", "Profiles", "default", "actionmaps.xml");
+        string real = Path.Combine(Path.GetDirectoryName(LogPath), "user", "client", "0", "Profiles", "default", "actionmaps.xml");
+        if (!DryRun) return real;
+        // Simulation : on travaille sur une copie dans perso, le vrai fichier du jeu n'est jamais touché.
+        string copy = Path.Combine(Root, "perso", "actionmaps-simulation.xml");
+        try { if (!File.Exists(copy) && File.Exists(real)) File.Copy(real, copy); } catch { }
+        return copy;
+    }
+
+    // --- Ecriture des raccourcis dans le jeu -----------------------------------
+    // Le panneau fusionne lui-même ses touches dans actionmaps.xml et envoie le fichier complet.
+    // Ici : jeu fermé obligatoire (il réécrit ce fichier en quittant), fichier inchangé depuis
+    // l'aperçu, sauvegarde datée dans perso\sauvegardes, puis écriture.
+
+    static string BackupDir() { return Path.Combine(Root, "perso", "sauvegardes"); }
+
+    static bool GameRunning()
+    {
+        try { return System.Diagnostics.Process.GetProcessesByName("StarCitizen").Length > 0; }
+        catch { return false; }
+    }
+
+    static void WriteBinds(Stream s, Dictionary<string, string> q, byte[] body)
+    {
+        string file = UserActionMaps();
+        if (file == null) { Reply(s, 404, "Game.log introuvable : dossier du jeu inconnu"); return; }
+        if (GameRunning()) { Reply(s, 409, "Star Citizen est lance : ferme le jeu, puis recommence (il reecrit ce fichier en quittant)"); return; }
+        string text = Encoding.UTF8.GetString(body ?? new byte[0]);
+        if (text.IndexOf("<ActionMaps", StringComparison.Ordinal) < 0 || text.IndexOf("</ActionMaps>", StringComparison.Ordinal) < 0)
+        { Reply(s, 400, "contenu invalide"); return; }
+        try
+        {
+            string backup = null;
+            if (File.Exists(file))
+            {
+                // Le fichier a changé depuis l'aperçu (jeu relancé entre-temps...) : on ne l'écrase pas.
+                string size;
+                long expected;
+                if (q.TryGetValue("taille", out size) && long.TryParse(size, out expected) && new FileInfo(file).Length != expected)
+                { Reply(s, 409, "actionmaps.xml a change depuis l'apercu : recharge la page et recommence"); return; }
+                Directory.CreateDirectory(BackupDir());
+                backup = Path.Combine(BackupDir(), "actionmaps-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
+                File.Copy(file, backup, true);
+                var old = new DirectoryInfo(BackupDir()).GetFiles("actionmaps-*.xml");
+                Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
+                for (int i = 20; i < old.Length; i++) old[i].Delete();
+            }
+            else Directory.CreateDirectory(Path.GetDirectoryName(file));
+            string tmp = file + ".sc-panel.tmp";
+            File.WriteAllBytes(tmp, new UTF8Encoding(false).GetBytes(text));
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(tmp, file);
+            Log("raccourcis ecrits dans actionmaps.xml" + (backup != null ? " (sauvegarde " + Path.GetFileName(backup) + ")" : ""));
+            Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(
+                "{\"ok\":true,\"sauvegarde\":" + Json(backup != null ? Path.GetFileName(backup) : null) + "}"));
+        }
+        catch (Exception e) { Reply(s, 500, "ecriture impossible : " + e.Message); }
+    }
+
+    static void RestoreBinds(Stream s)
+    {
+        string file = UserActionMaps();
+        if (file == null) { Reply(s, 404, "Game.log introuvable : dossier du jeu inconnu"); return; }
+        if (GameRunning()) { Reply(s, 409, "Star Citizen est lance : ferme le jeu, puis recommence"); return; }
+        if (!Directory.Exists(BackupDir())) { Reply(s, 404, "aucune sauvegarde"); return; }
+        var all = new DirectoryInfo(BackupDir()).GetFiles("actionmaps-*.xml");
+        if (all.Length == 0) { Reply(s, 404, "aucune sauvegarde"); return; }
+        Array.Sort(all, (a, b) => string.CompareOrdinal(b.Name, a.Name));
+        try
+        {
+            File.Copy(all[0].FullName, file, true);
+            Log("actionmaps.xml restaure depuis " + all[0].Name);
+            Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"sauvegarde\":" + Json(all[0].Name) + "}"));
+        }
+        catch (Exception e) { Reply(s, 500, "restauration impossible : " + e.Message); }
     }
 
     static void Reply(Stream s, int code, string text)

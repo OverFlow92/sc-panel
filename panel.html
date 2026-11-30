@@ -145,6 +145,17 @@
   @media (orientation: portrait) { .journal { grid-template-columns: minmax(0, 1fr); } }
   #catalog { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
   #catalog[hidden] { display: none; }
+  #binds { position: fixed; inset: 0; z-index: 41; display: flex; flex-direction: column; background: var(--bg); }
+  #binds[hidden] { display: none; }
+  #binds .binds-title { flex: 1; align-self: center; font-size: 16px; color: var(--cyan); }
+  #binds-list { flex: 1; min-height: 0; margin: 0; padding: 0 10px 10px; list-style: none; overflow-y: auto; }
+  #binds-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  #binds-list li b { font-weight: 600; }
+  #binds-list li small { display: block; color: var(--muted); font-size: 12px; }
+  #binds-list .key { color: var(--cyan); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; white-space: nowrap; align-self: center; }
+  #binds-list li.skip { opacity: .55; }
+  #binds-list li.skip .key { color: var(--amber); }
+  .binds-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px; border-top: 1px solid var(--line); background: var(--panel); }
   .cat-head { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
   #cat-q { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 17px; color: var(--text); background: var(--bg); border: 1px solid var(--cyan); border-radius: 8px; }
   .cat-info { padding: 6px 12px; font-size: 13px; color: var(--muted); }
@@ -220,6 +231,22 @@
   .phone .side > .row-title { flex: none; font-size: 14px; font-weight: 600; color: var(--muted); }
   .phone .opt { font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
   .phone .opt.active { color: var(--cyan); border-color: var(--cyan); background: rgba(var(--accent-rgb), .1); }
+  /* Emotes : catégories + grille, icônes au-dessus du nom. */
+  .phone .cols.emotes { grid-template-columns: minmax(130px, .32fr) 1fr; }
+  .phone .emote-cats .opt { display: flex; align-items: center; gap: 8px; padding: 0 10px; text-align: left; }
+  .phone .emote-cats .opt .emoji { font-size: 22px; }
+  .phone .emote-cats .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phone .emote-grid { align-content: stretch; grid-auto-rows: 1fr; min-height: 0; }
+  .btn .emoji { font-size: 30px; line-height: 1; }
+  .btn.has-emoji .label { font-size: 15px; }
+  /* Style MFD : icônes en monochrome lumineux, à la couleur du fabricant. */
+  body.mfd .emoji { filter: grayscale(1) brightness(1.15) drop-shadow(0 0 4px rgba(var(--accent-rgb), .9)); }
+  body.mfd .opt.active .emoji { filter: grayscale(.2) drop-shadow(0 0 6px rgba(var(--accent-rgb), 1)); }
+  @media (orientation: portrait) {
+    .phone .cols.emotes { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .phone .emote-cats { flex-direction: row; overflow-x: auto; gap: 6px; }
+    .phone .emote-cats .opt { flex: none; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 8px; min-width: 76px; font-size: 12px; }
+  }
   .phone .opt.save.active { color: var(--amber); border-color: var(--amber); background: rgba(245, 181, 60, .12); }
   .phone .btn { min-height: 0; min-width: 0; padding: 4px; gap: 0; }
   .phone .btn .keys { display: none; }
@@ -438,6 +465,18 @@
   </div>
   <div class="cat-info" id="cat-info"></div>
   <ol id="cat-list"></ol>
+</div>
+<div id="binds" hidden>
+  <div class="cat-head">
+    <b class="binds-title">Écrire les raccourcis dans le jeu</b>
+    <button class="tool" id="binds-close">Fermer</button>
+  </div>
+  <div class="cat-info" id="binds-info"></div>
+  <ol id="binds-list"></ol>
+  <div class="binds-actions">
+    <button class="tool" id="binds-restore" title="Remettre actionmaps.xml tel qu'il était avant la dernière écriture">Restaurer la sauvegarde</button>
+    <button class="tool active" id="binds-write">Écrire dans le jeu</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -687,7 +726,8 @@ function prettyKeys(combo) {
 const SERVER_KEYS = new Set(('esc minus equals backspace tab lbracket rbracket enter lctrl semicolon apostrophe grave lshift backslash '
   + 'comma period slash rshift npmultiply lalt space capslock npminus npplus npperiod npenter rctrl npdivide ralt home up pgup left '
   + 'right end down pgdn insert delete printscreen scrolllock mouse1 mouse2 mouse3').split(' '));
-const keyOk = combo => combo.split('+').every(k => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k) || /^f([1-9]|1\d|2[0-4])$/.test(k));
+// F13 à F24 : Windows sait les envoyer, mais Star Citizen les ignore (testé) ; on ne les utilise jamais.
+const keyOk = combo => combo.split('+').every(k => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k) || /^f([1-9]|1[0-2])$/.test(k));
 // Combinaisons à ne jamais envoyer (layout.json "eviter", ex. "*+f6" : prises par un autre logiciel).
 // Une action du jeu sur une telle touche bascule sur la touche de secours du bouton.
 let avoidRx = [];
@@ -741,11 +781,20 @@ function applyBinds(layout, defaults, customXml) {
     if (source && source === mine && source.keys.some(loneMod)) report.loneMods.push(def.label + ' (' + prettyKeys(source.keys.find(loneMod)) + ')');
     const key = source && source.keys.find(k => keyUsable(k) && !loneMod(k));
     if (info && info.label) def.gameLabel = info.label;
+    // Identifiant complet de l'action, et assignation perso inutilisable à remplacer (modificateur seul, touche évitée).
+    def.actionId = list.find(id => actions[id]) || list[0];
+    def.badOwn = !!(mine && !mine.keys.some(k => keyUsable(k) && !loneMod(k)));
+    def.blankOwn = !!(mine && !mine.keys.length);
+    // Touche perso du joueur : son type d'appui (simple ou double) prime sur celui de layout.json.
+    if (key && source === mine) {
+      if ((mine.mode || '').startsWith('double_tap')) def.mode = 'double';
+      else if (def.mode === 'double') def.mode = 'tap';
+    }
     if (key) def.keys = key;
     else if (def.keys) { def.unbound = true; report.unbound.push(def.label); }
     else { def.missing = true; report.missing.push(def.label); }
     // Type d'appui attendu par le jeu, sauf si layout.json en impose un.
-    const mode = (mine && mine.mode) || (info && info.mode) || '';
+    const mode = (mine && mine.keys.length && mine.mode) || (info && info.mode) || '';
     const brief = mode === 'tap' || mode === 'tap_quicker';
     if (!def.mode) {
       if (brief) def.mode = 'tap';
@@ -774,8 +823,17 @@ function makeButton(def, opts = {}) {
   el.className = 'btn ' + (opts.color !== undefined ? opts.color : def.color || '') + (opts.big ? ' big' : '');
   const label = document.createElement('span');
   label.className = 'label';
-  if (opts.icon) { label.innerHTML = svg(ARROWS[opts.icon]); el.setAttribute('aria-label', def.label); }
+  // "icon": "up" | "down" | "left" | "right" dans layout.json : flèche à la place du texte (pavé façon Caméra).
+  const icon = opts.icon || (ARROWS[def.icon] ? def.icon : null);
+  if (icon) { label.innerHTML = svg(ARROWS[icon]); el.setAttribute('aria-label', def.label); }
   else label.textContent = opts.label || def.label;
+  if (def.emoji && !icon) {
+    const em = document.createElement('span');
+    em.className = 'emoji';
+    em.textContent = def.emoji;
+    el.append(em);
+    el.classList.add('has-emoji');
+  }
   const keys = document.createElement('span');
   keys.className = 'keys';
   const suffix = { long: ` · maintien ${(def.ms || 800) / 1000} s`, double: ' × 2' }[mode] || '';
@@ -888,6 +946,141 @@ function fxType(page) {
   }
 }
 
+// --- Écrire les raccourcis dans le jeu (actionmaps.xml) -------------------------
+// Le panneau fusionne ses touches « à assigner » dans le fichier du joueur et l'envoie au serveur,
+// qui vérifie que le jeu est fermé, sauvegarde l'ancien fichier, puis écrit.
+const SC_OUT = { npplus: 'np_add', npminus: 'np_subtract', npmultiply: 'np_multiply', npdivide: 'np_divide', npperiod: 'np_period',
+  npenter: 'np_enter', printscreen: 'print', pgdn: 'pgdown', esc: 'escape' };
+const toScInput = combo => 'kb1_' + combo.split('+').map(k => SC_OUT[k] || k.replace(/^np(\d)$/, 'np_$1')).join('+');
+let bindsPlan = null;
+let baseLayout = null;
+
+function planBinds() {
+  const actions = (gameDefaults && gameDefaults.actions) || {};
+  const custom = parseCustom(gameCustomXml);
+  // Une même touche peut servir deux fois : un appui simple et un double appui (emotes).
+  const taken = new Map();
+  const slot = (k, dbl) => k + (dbl ? '/double' : '');
+  for (const [id, a] of Object.entries(actions)) for (const k of a.keys) if (!custom[id]) taken.set(slot(k, (a.mode || '').startsWith('double_tap')), id);
+  for (const [id, c] of Object.entries(custom)) for (const k of c.keys) taken.set(slot(k, (c.mode || '').startsWith('double_tap')), id);
+  const seen = new Set();
+  const plan = [];
+  for (const p of [...lastLayout.pages, ...favoritesPage()]) for (const g of p.groups) for (const b of g.buttons) {
+    if (!b.action || !b.actionId || !b.unbound || !b.keys || seen.has(b.actionId)) continue;
+    seen.add(b.actionId);
+    const [map, name] = b.actionId.split('/');
+    const dbl = b.mode === 'double';
+    const other = taken.get(slot(b.keys, dbl));
+    const skip = !keyUsable(b.keys) ? 'touche inutilisable' : other && other !== b.actionId ? 'déjà prise par ' + other.split('/').pop() : '';
+    plan.push({ id: b.actionId, map, name, key: b.keys, dbl, label: b.gameLabel || b.label, replace: b.badOwn, blank: b.blankOwn, skip });
+  }
+  return plan;
+}
+
+function mergeBinds(xmlText, plan) {
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('actionmaps.xml illisible');
+  const profile = doc.querySelector('ActionProfiles');
+  if (!profile) throw new Error('actionmaps.xml : profil introuvable');
+  // Insère un nœud avant l'espace final du parent, avec l'indentation du fichier (2, 3, 4 espaces).
+  const put = (parent, child, depth) => {
+    const last = parent.lastChild;
+    const tail = last && last.nodeType === 3 && !last.textContent.trim() ? last : null;
+    parent.insertBefore(doc.createTextNode('\n' + ' '.repeat(depth)), tail);
+    parent.insertBefore(child, tail);
+    if (!tail) parent.appendChild(doc.createTextNode('\n' + ' '.repeat(depth - 1)));
+  };
+  for (const e of plan.filter(e => !e.skip)) {
+    let map = [...profile.children].find(n => n.tagName === 'actionmap' && n.getAttribute('name') === e.map);
+    if (!map) {
+      map = doc.createElement('actionmap');
+      map.setAttribute('name', e.map);
+      put(profile, map, 2);
+    }
+    let action = [...map.children].find(n => n.tagName === 'action' && n.getAttribute('name') === e.name);
+    if (!action) {
+      action = doc.createElement('action');
+      action.setAttribute('name', e.name);
+      put(map, action, 3);
+    }
+    // Seule une assignation clavier/souris inutilisable est remplacée ; manette et joystick restent.
+    for (const r of [...action.children]) if (r.tagName === 'rebind' && /^(kb|mo)\d+_/.test(r.getAttribute('input') || '')) r.remove();
+    const rb = doc.createElement('rebind');
+    rb.setAttribute('input', toScInput(e.key));
+    if (e.dbl) rb.setAttribute('activationMode', 'double_tap');
+    put(action, rb, 4);
+  }
+  return new XMLSerializer().serializeToString(doc).replace(/\n\s*\n/g, '\n');
+}
+
+async function openBinds() {
+  const box = document.getElementById('binds');
+  const info = document.getElementById('binds-info');
+  const list = document.getElementById('binds-list');
+  box.hidden = false;
+  list.innerHTML = '';
+  bindsPlan = null;
+  if (!gameDefaults) { info.textContent = 'Raccourcis du jeu indisponibles : impossible de préparer la liste.'; return; }
+  info.textContent = 'Lecture de actionmaps.xml…';
+  let text = '', size = '';
+  try {
+    const r = await fetch('/actionmaps.xml', { cache: 'no-store' });
+    if (r.ok) { const buf = await r.arrayBuffer(); size = String(buf.byteLength); text = new TextDecoder().decode(buf); }
+  } catch (e) {}
+  gameCustomXml = text || null;
+  const plan = planBinds();
+  const todo = plan.filter(e => !e.skip);
+  for (const e of plan) {
+    const li = node('li', e.skip ? 'skip' : '');
+    const main = node('div');
+    main.append(node('b', '', e.label));
+    main.append(node('small', '', e.id + (e.blank ? ' · tu l\'avais désassignée dans le jeu' : e.replace ? ' · remplace une assignation inutilisable' : '')
+      + (e.skip ? ' · ignorée : ' + e.skip : '')));
+    li.append(main, node('span', 'key', prettyKeys(e.key) + (e.dbl ? ' × 2' : '')));
+    list.append(li);
+  }
+  info.textContent = !plan.length ? 'Rien à écrire : tous les boutons ont déjà une touche dans le jeu.'
+    : todo.length + ' raccourci(s) à ajouter. Ferme Star Citizen avant d\'écrire : il réécrit ce fichier en quittant. '
+      + 'L\'ancien fichier est sauvegardé dans perso\\sauvegardes.' + (text ? '' : ' (Aucun actionmaps.xml : il sera créé.)');
+  if (!todo.length) return;
+  const base = text || '<ActionMaps>\n <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">\n </ActionProfiles>\n</ActionMaps>\n';
+  bindsPlan = { xml: mergeBinds(base, plan), size: text ? size : '', count: todo.length };
+}
+
+async function bindsCall(path, extra, body) {
+  const q = new URLSearchParams({ t: token, ...extra });
+  const r = await fetch(`/api/binds/${path}?${q}`, { method: 'POST', body });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function reloadBinds() {
+  try { const r = await fetch('/actionmaps.xml', { cache: 'no-store' }); gameCustomXml = r.ok ? await r.text() : null; } catch (e) {}
+  catalogEntries = null;
+  if (cancels.size) releaseAll();
+  const fresh = JSON.parse(JSON.stringify(baseLayout));
+  applyBinds(fresh, gameDefaults, gameCustomXml);
+  render(fresh);
+}
+document.getElementById('binds-close').addEventListener('click', () => { document.getElementById('binds').hidden = true; });
+document.getElementById('binds-write').addEventListener('click', async () => {
+  if (!bindsPlan) { toast('Rien à écrire', 'info'); return; }
+  try {
+    const res = await bindsCall('write', bindsPlan.size ? { taille: bindsPlan.size } : {}, bindsPlan.xml);
+    toast(bindsPlan.count + ' raccourci(s) écrits dans le jeu' + (res.sauvegarde ? ' · sauvegarde ' + res.sauvegarde : ''), 'info');
+    document.getElementById('binds').hidden = true;
+    await reloadBinds();
+  } catch (e) { toast(e.message); }
+});
+document.getElementById('binds-restore').addEventListener('click', async () => {
+  if (!confirm('Remettre actionmaps.xml tel qu\'il était avant la dernière écriture ?')) return;
+  try {
+    const res = await bindsCall('restore', {});
+    toast('Restauré : ' + res.sauvegarde, 'info');
+    document.getElementById('binds').hidden = true;
+    await reloadBinds();
+  } catch (e) { toast(e.message); }
+});
+
 function releaseAll() {
   for (const c of [...cancels]) c();
   api('release');
@@ -999,6 +1192,42 @@ function buildCamera(p, page) {
   ), side);
   page.append(cols);
   setPanel(DEFAULT_PANEL);
+  return true;
+}
+
+// Emotes : catégories à gauche (comme les pavés de la caméra), emotes de la catégorie à droite.
+function buildEmotes(p, page) {
+  const groups = p.groups.filter(g => g.buttons.length);
+  if (!groups.length) return false;
+  let current = groups.findIndex(g => g.name === store.get('sc-emote-cat'));
+  if (current < 0) current = 0;
+  const cols = node('div', 'cols fill emotes');
+  const side = node('div', 'side emote-cats');
+  const grid = node('div', 'grid stretch emote-grid');
+  function show(i) {
+    if (cancels.size) releaseAll();
+    current = i;
+    store.set('sc-emote-cat', groups[i].name);
+    side.querySelectorAll('.opt').forEach((b, j) => b.classList.toggle('active', j === i));
+    grid.innerHTML = '';
+    const list = groups[i].buttons;
+    const n = list.length;
+    grid.dataset.n = n;
+    const portrait = matchMedia('(orientation: portrait)').matches;
+    const per = portrait ? (n <= 8 ? 2 : 3) : (n <= 4 ? 2 : n <= 6 ? 3 : 4);
+    grid.style.gridTemplateColumns = `repeat(${per}, minmax(0, 1fr))`;
+    for (const b of list) grid.append(makeButton(b));
+  }
+  groups.forEach((g, i) => {
+    const b = node('button', 'opt');
+    if (g.emoji) b.append(node('span', 'emoji', g.emoji));
+    b.append(node('span', 'cat-name', g.name));
+    b.addEventListener('click', () => show(i));
+    side.append(b);
+  });
+  cols.append(side, grid);
+  page.append(cols);
+  show(current);
   return true;
 }
 
@@ -1263,6 +1492,7 @@ function buildPhonePage(p, page) {
   if (p.special === 'journal') return buildJournal(p, page);
   if (p.name === 'Énergie' && buildEnergy(p, page)) return;
   if (p.name === 'Caméra' && buildCamera(p, page)) return;
+  if ((p.special === 'emotes' || p.name === 'Emotes') && buildEmotes(p, page)) return;
   if (p.groups.some(g => g.column)) return buildColumns(p, page);
   const total = p.groups.reduce((n, g) => n + g.buttons.length, 0);
   const cols = node('div', 'cols');
@@ -1402,6 +1632,10 @@ document.getElementById('modules').addEventListener('click', e => {
   const cat = node('button', 'tool wide-tool', 'Catalogue des actions…');
   cat.addEventListener('click', () => { menu.hidden = true; openCatalog(); });
   menu.append(cat);
+  const wr = node('button', 'tool wide-tool', 'Écrire les raccourcis dans le jeu…');
+  wr.title = 'Ajoute dans actionmaps.xml les touches des boutons « à assigner » (jeu fermé)';
+  wr.addEventListener('click', () => { menu.hidden = true; openBinds(); });
+  menu.append(wr);
   const optionalPages = lastLayout.pages.filter(p => p.optional);
   if (optionalPages.length) menu.append(node('h3', '', 'ONGLETS'));
   for (const p of optionalPages) {
@@ -1555,6 +1789,7 @@ Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-je
     gameDefaults = defaults;
     gameCustomXml = custom;
     setAvoid(layout.eviter);
+    baseLayout = JSON.parse(JSON.stringify(layout));
     const report = applyBinds(layout, defaults, custom);
     render(layout);
     if (report.loneMods.length) toast('Assigné à un modificateur seul dans le jeu, à refaire : ' + report.loneMods.slice(0, 3).join(', '));

@@ -112,7 +112,7 @@ Tous les boutons envoient F4 + la touche du jeu. F4 et Z activent les commandes 
 
 Noms de touches disponibles :
 
-- Lettres `a` à `z`, chiffres `0` à `9`, `f1` à `f24`.
+- Lettres `a` à `z`, chiffres `0` à `9`, `f1` à `f12` (F13 à F24 existent pour Windows, mais Star Citizen les ignore).
 - Modificateurs : `lalt` `ralt` `lctrl` `rctrl` `lshift` `rshift`.
 - `space` `tab` `enter` `esc` `backspace` `insert` `delete` `home` `end` `pgup` `pgdn` `up` `down` `left` `right` `printscreen`.
 - Pavé numérique : `np0` à `np9`, `npplus` `npminus` `npmultiply` `npdivide` `npenter` `npperiod`.
@@ -147,6 +147,17 @@ Le type d'appui (bref, maintenu, double) suit aussi ce que le jeu attend, sauf s
 À l'ouverture, un message indique les boutons à assigner. Ceux d'origine sont les tourelles à distance 1 à 3, la puissance du laser de minage et l'espacement du rayon de recyclage : le jeu ne leur donne aucune touche par défaut. Ils utilisent Maj droite + F1 à F7.
 
 Le nom d'une action et son libellé français se trouvent dans `raccourcis-jeu.json`.
+
+### Écrire les raccourcis dans le jeu
+
+Plutôt que d'assigner à la main chaque bouton « à assigner », menu ⚙ > **Écrire les raccourcis dans le jeu…** :
+
+1. Ferme Star Citizen (il réécrit `actionmaps.xml` en quittant, ce qui effacerait l'ajout).
+2. Vérifie la liste : chaque action et la touche qui lui sera donnée. Une touche déjà prise ailleurs est ignorée.
+3. **Écrire dans le jeu** : l'ancien fichier est d'abord sauvegardé dans `perso\sauvegardes` (20 dernières), puis les touches sont ajoutées. Seules les actions sans touche utilisable sont modifiées ; manette et joystick ne sont jamais touchés.
+4. **Restaurer la sauvegarde** remet le fichier tel qu'il était avant la dernière écriture.
+
+En simulation (`-DryRun`), tout se passe sur une copie (`perso\actionmaps-simulation.xml`) : le vrai fichier du jeu n'est pas modifié.
 
 ## Catalogue des actions et onglet Favoris
 
@@ -197,6 +208,12 @@ Le bouton rouge **Override command**, à côté d'Auto, affiche d'un coup tous l
 - **Tourelle 1, 2, 3** : entre dans la tourelle correspondante depuis ton poste. À assigner dans le jeu (voir plus haut).
 - **◀ Précédente / Suivante ▶** : passe à la tourelle voisine quand tu es déjà dans une tourelle (A et D par défaut).
 - **Sortir**, **Recentrer** (à maintenir) et **Stabilisation** (gyroscope).
+
+## Onglet Emotes
+
+Les 40 emotes du jeu, rangées en 7 catégories (Salutations, Bonne humeur, Mauvaise humeur, Provocation, Communication, Pause, Signaux), chacune avec son icône. Les catégories sont à gauche (en haut sur un téléphone debout), et le panneau retient la dernière ouverte.
+
+Chaque touche Ctrl droit + pavé numérique sert deux fois : un appui simple pour une emote, un double appui (« × 2 ») pour une autre. Tes propres assignations passent en premier ; pour les emotes sans touche, menu ⚙ > **Écrire les raccourcis dans le jeu…** les ajoute, double appui compris.
 
 ## Assigner une combinaison libre (onglet Perso)
 
