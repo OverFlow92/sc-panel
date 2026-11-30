@@ -27,6 +27,23 @@ Conseils pour la tablette :
 
   Si l'écran s'éteint quand même, allonge le délai de mise en veille dans les réglages de l'appareil.
 
+## PTU, EPTU et autres canaux du jeu
+
+Le panneau trouve tout seul les canaux installés (LIVE, PTU, EPTU, HOTFIX, TECH-PREVIEW), sur tous les disques et dans les dossiers notés par le lanceur RSI. Il suit le `Game.log` écrit le plus récemment : lance le PTU, le panneau bascule dessus en quelques secondes et se recharge, avec les raccourcis et les réglages perso du PTU. Hors LIVE, le bandeau affiche le canal et sa version (ex. `PTU 5.0.2`).
+
+`Extraire-raccourcis.bat` lit les raccourcis de chaque canal : `raccourcis-jeu.json` pour le LIVE, `raccourcis-jeu-PTU.json` pour le PTU, etc.
+
+## Sous Linux
+
+Pour Star Citizen lancé via Wine, Proton, Lutris ou LUG Helper. Il faut seulement Python 3, déjà présent sur presque toutes les distributions.
+
+1. Une seule fois : `sh Autoriser-clavier.sh` (demande le mot de passe sudo), puis ferme ta session et reconnecte-toi. Le panneau envoie les touches par un clavier virtuel (`/dev/uinput`), vu comme un vrai clavier sous X11 comme sous Wayland ; ce script donne à ton compte le droit de l'utiliser, rien d'autre.
+2. `sh Lancer.sh`, puis ouvre l'adresse affichée sur la tablette, comme sous Windows.
+
+Le jeu est cherché dans les préfixes Wine courants (`~/Games/star-citizen`, `~/.wine`, Steam/Proton, Lutris). Sinon : `sh Lancer.sh --game-log "/chemin/vers/StarCitizen/LIVE/Game.log"`. Simulation sans toucher au jeu : `sh Lancer.sh --dry-run`. L'adresse HTTPS (écran toujours allumé) demande `openssl`, presque toujours installé.
+
+Même panneau, même dossier `perso`, mêmes fonctions que sous Windows (canaux, journal, écriture des raccourcis). Les fichiers de raccourcis viennent de l'archive partagée depuis un PC Windows.
+
 ## Sur téléphone
 
 Sur un téléphone, et sur tout écran couché (tablette, PC), le panneau passe tout seul en **console** : onglets à gauche, boutons en colonnes qui remplissent l'écran. Le texte grandit avec l'écran. Sur un grand écran de PC, les infos du jeu restent affichées en haut, et chaque bouton montre aussi sa touche. Une tablette ou un PC debout garde la disposition classique. Un téléphone debout garde la console : les onglets passent dans une barre en bas (à faire glisser), et les colonnes se rangent en grille deux par deux.

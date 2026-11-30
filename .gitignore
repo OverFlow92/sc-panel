@@ -3,5 +3,6 @@ perso/
 token.txt
 cert.pfx
 # Textes du jeu (propriete de CIG) : generes avec Extraire-raccourcis.bat, inclus seulement dans les archives partagees
-raccourcis-jeu.json
+raccourcis-jeu*.json
 *.zip
+__pycache__/

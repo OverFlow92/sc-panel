@@ -225,6 +225,10 @@ public static class ScPanel
     // Textes relevés sur un client en français ; les variantes anglaises sont supposées.
 
     static string LogPath;
+    // Un Game.log par canal du jeu (LIVE, PTU, EPTU, HOTFIX, TECH-PREVIEW) : on suit celui qui bouge le plus récemment.
+    static string[] LogCandidates = new string[0];
+    static string Channel, GameVersion;
+    static readonly Regex VersionRx = new Regex(@"""Version""\s*:\s*""([^""]+)""");
     static readonly object StateGate = new object();
     static string Location, Jurisdiction, Notice;
     static long LocationAt, JurisdictionAt, NoticeAt, ArmisticeAt; // horodatages du journal, ms epoch
@@ -292,11 +296,56 @@ public static class ScPanel
         return "_" + string.Join("_", words, 1, words.Length - 1).ToLowerInvariant();
     }
 
+    static string PickLog()
+    {
+        string best = null;
+        DateTime newest = DateTime.MinValue;
+        foreach (var c in LogCandidates)
+        {
+            try
+            {
+                if (!File.Exists(c)) continue;
+                var t = File.GetLastWriteTimeUtc(c);
+                if (best == null || t > newest) { best = c; newest = t; }
+            }
+            catch (Exception) { }
+        }
+        return best ?? (LogCandidates.Length > 0 ? LogCandidates[0] : null);
+    }
+
+    static void SetChannel(string log)
+    {
+        string dir = Path.GetDirectoryName(log);
+        string version = null;
+        try
+        {
+            var m = VersionRx.Match(File.ReadAllText(Path.Combine(dir, "build_manifest.id")));
+            if (m.Success) version = m.Groups[1].Value;
+        }
+        catch (Exception) { }
+        lock (StateGate) { Channel = Path.GetFileName(dir).ToUpperInvariant(); GameVersion = version; }
+    }
+
     static void FollowLog()
     {
         long pos = 0;
+        int tick = 0;
+        SetChannel(LogPath);
         while (true)
         {
+            // Toutes les 2 s : si un autre canal écrit plus récemment (PTU lancé après LIVE...), on bascule dessus.
+            if (++tick % 4 == 0 && LogCandidates.Length > 1)
+            {
+                string next = PickLog();
+                if (next != null && next != LogPath)
+                {
+                    LogPath = next;
+                    pos = 0;
+                    ResetState();
+                    SetChannel(next);
+                    Log("canal du jeu : " + Channel + (GameVersion != null ? " " + GameVersion : "") + " (" + next + ")");
+                }
+            }
             try
             {
                 using (var f = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -442,6 +491,7 @@ public static class ScPanel
         lock (StateGate)
         {
             return "{\"log\":" + (LogPath != null ? "true" : "false")
+                + ",\"channel\":" + Json(Channel) + ",\"gameVersion\":" + Json(GameVersion)
                 + ",\"location\":" + Json(Location) + ",\"locationAt\":" + LocationAt
                 + ",\"jurisdiction\":" + Json(Jurisdiction) + ",\"jurisdictionAt\":" + JurisdictionAt
                 + ",\"armistice\":" + (Armistice < 0 ? "null" : Armistice == 1 ? "true" : "false") + ",\"armisticeAt\":" + ArmisticeAt
@@ -487,7 +537,11 @@ public static class ScPanel
     public static void Start(string root, int port, string token, bool dryRun, bool localOnly, string logPath)
     {
         Root = root; Token = token; DryRun = dryRun;
-        LogPath = string.IsNullOrEmpty(logPath) ? null : logPath;
+        // Plusieurs Game.log possibles, séparés par des points-virgules (un par canal installé).
+        var list = new List<string>();
+        foreach (var p in (logPath ?? "").Split(';')) if (p.Trim().Length > 0 && !list.Contains(p.Trim())) list.Add(p.Trim());
+        LogCandidates = list.ToArray();
+        LogPath = PickLog();
         if (LogPath != null)
         {
             var follow = new Thread(FollowLog);
@@ -610,7 +664,7 @@ public static class ScPanel
             if (path == "/" || path == "/index.html") SendFile(s, "panel.html", "text/html; charset=utf-8");
             else if (path == "/layout.json") SendFile(s, "layout.json", "application/json; charset=utf-8");
             // Raccourcis par défaut du jeu (outils/extraire-raccourcis.js) et réglages perso du joueur, relus à chaque demande.
-            else if (path == "/raccourcis-jeu.json") SendOptional(s, Path.Combine(Root, "raccourcis-jeu.json"), "application/json; charset=utf-8");
+            else if (path == "/raccourcis-jeu.json") SendOptional(s, ShortcutsFile(), "application/json; charset=utf-8");
             else if (path == "/actionmaps.xml") SendOptional(s, UserActionMaps(), "application/xml; charset=utf-8");
             // Pages et boutons propres à cette installation, conservés lors des mises à jour.
             else if (path == "/perso-layout.json") SendOptional(s, Path.Combine(Root, "perso", "layout.json"), "application/json; charset=utf-8");
@@ -717,6 +771,19 @@ public static class ScPanel
         }
         catch (Exception e) { Reply(s, 500, "illisible : " + e.Message); return; }
         Reply(s, 200, type, body);
+    }
+
+    // Raccourcis du canal suivi (raccourcis-jeu-PTU.json...), sinon ceux du LIVE.
+    static string ShortcutsFile()
+    {
+        string ch;
+        lock (StateGate) ch = Channel;
+        if (ch != null)
+        {
+            string own = Path.Combine(Root, "raccourcis-jeu-" + ch + ".json");
+            if (File.Exists(own)) return own;
+        }
+        return Path.Combine(Root, "raccourcis-jeu.json");
     }
 
     // Réglages de touches du joueur, à côté du Game.log : LIVE\user\client\0\Profiles\default\actionmaps.xml

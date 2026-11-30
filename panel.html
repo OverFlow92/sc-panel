@@ -662,7 +662,19 @@ function renderSummary(s) {
   if (!sum.childNodes.length) sum.textContent = s.log ? 'Infos' : 'Journal introuvable';
 }
 
+// Changement de canal (LIVE -> PTU...) : les raccourcis et réglages ne sont plus les mêmes, on recharge.
+let lastChannel;
+function watchChannel(s) {
+  if (!s.channel) return;
+  if (lastChannel && s.channel !== lastChannel && !cancels.size) {
+    toast('Canal du jeu : ' + s.channel + ', rechargement du panneau', 'info');
+    setTimeout(() => location.reload(), 1500);
+  }
+  lastChannel = s.channel;
+}
+
 function renderInfo(s) {
+  watchChannel(s);
   autoSwitch(s);
   themeFromState(s);
   renderJournal(s);
@@ -687,6 +699,8 @@ function renderInfo(s) {
   };
 
   if (!s.log) { add('chip warn', 'Journal du jeu introuvable'); return; }
+  // Canal du jeu suivi : affiché seulement hors LIVE (PTU, EPTU...), pour ne pas se tromper de serveur.
+  if (s.channel && s.channel !== 'LIVE') add('chip info', s.channel + (s.gameVersion ? ' ' + s.gameVersion : ''), 'Canal du jeu suivi par le panneau');
   if (s.armistice !== null) add('chip ' + (s.armistice ? 'ok' : 'warn'), s.armistice ? 'Armistice' : 'Hors armistice');
   if (s.monitored !== null) add('chip ' + (s.monitored ? 'info' : 'warn'), s.monitored ? 'Espace surveillé' : 'Hors surveillance');
   if (s.onBoard && s.ship) field('À bord', `${s.ship} · ${s.shipOwner}`, s.shipAt);

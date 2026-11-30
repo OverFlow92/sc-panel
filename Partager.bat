@@ -1,7 +1,7 @@
 @echo off
 rem Cree SC-Panel-vX.Y.Z.zip (a cote du dossier sc-panel), pret a partager sur n'importe quel PC.
 rem - Le dossier perso (ton jeton, ton certificat, tes reglages) n'est jamais inclus.
-rem - raccourcis-jeu.json est inclus, pour que les joueurs sans Node.js aient tout le panneau.
+rem - raccourcis-jeu.json (et raccourcis-jeu-PTU.json...) sont inclus, pour que les joueurs sans Node.js aient tout le panneau.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$src = (Resolve-Path '%~dp0').Path.TrimEnd('\');" ^
   "$version = if (Test-Path (Join-Path $src 'version.txt')) { (Get-Content (Join-Path $src 'version.txt') -Raw).Trim() } else { 'dev' };" ^

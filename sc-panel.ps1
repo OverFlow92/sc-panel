@@ -42,14 +42,35 @@ if (Test-Path $tokenFile) {
     Set-Content -Path $tokenFile -Value $token -Encoding Ascii
 }
 
-# Journal du jeu : emplacements d'installation courants sur chaque disque.
-if (-not $GameLog) {
-    $GameLog = Get-PSDrive -PSProvider FileSystem | ForEach-Object {
-        Join-Path $_.Root 'Program Files\Roberts Space Industries\StarCitizen\LIVE\Game.log'
-        Join-Path $_.Root 'Roberts Space Industries\StarCitizen\LIVE\Game.log'
-        Join-Path $_.Root 'StarCitizen\LIVE\Game.log'
-    } | Where-Object { Test-Path $_ } | Select-Object -First 1
+# Journal du jeu : un Game.log par canal installe (LIVE, PTU, EPTU, HOTFIX, TECH-PREVIEW).
+# Le serveur suit celui qui a ete ecrit le plus recemment, et bascule si on change de canal.
+# Sources : emplacements courants sur chaque disque, et dossiers notes par le lanceur RSI.
+$logList = @()
+if ($GameLog) { $logList = @($GameLog) }
+else {
+    $channels = 'LIVE', 'PTU', 'EPTU', 'HOTFIX', 'TECH-PREVIEW'
+    $dirs = @()
+    foreach ($drive in Get-PSDrive -PSProvider FileSystem) {
+        foreach ($tail in 'Program Files\Roberts Space Industries\StarCitizen', 'Roberts Space Industries\StarCitizen', 'StarCitizen') {
+            foreach ($ch in $channels) { $dirs += Join-Path (Join-Path $drive.Root $tail) $ch }
+        }
+    }
+    $launcherLog = Join-Path $env:APPDATA 'rsilauncher\logs\log.log'
+    if (Test-Path $launcherLog) {
+        try {
+            $text = Get-Content $launcherLog -Raw -ErrorAction Stop
+            foreach ($m in [regex]::Matches($text, '([A-Za-z]:\\\\[^",]*?\\\\StarCitizen\\\\(LIVE|PTU|EPTU|HOTFIX|TECH-PREVIEW))')) {
+                $dirs += $m.Groups[1].Value.Replace('\\', '\')
+            }
+        } catch { }
+    }
+    $logList = @($dirs | Where-Object { Test-Path (Join-Path $_ 'Data.p4k') } |
+        ForEach-Object { (Resolve-Path $_).Path } | Sort-Object -Unique | ForEach-Object { Join-Path $_ 'Game.log' })
 }
+$GameLog = $logList -join ';'
+$logLabel = ($logList | ForEach-Object { Split-Path (Split-Path $_) -Leaf }) -join ', '
+if ($logList.Count -gt 1) { $logLabel += ' (suit le plus recent)' }
+elseif ($logList.Count -eq 1) { $logLabel = $logList[0] }
 
 Add-Type -TypeDefinition (Get-Content (Join-Path $root 'ScPanel.cs') -Raw -Encoding UTF8)
 try {
@@ -177,7 +198,7 @@ if ([ScPanel]::EnableAnsi()) {
         Write-Host ('  ' + $acc + [char]0x256D + $h + ' ' + $txt + 'SYSTEMES ' + $acc + ($h * ($inner - 11)) + [char]0x256E + $R)
         if ($DryRun) { Frame 'STATUT' "$diamond SIMULATION : aucune touche envoyee" (Rgb 245 181 60) }
         else { Frame 'STATUT' "$diamond EN LIGNE" (Rgb 69 223 138) }
-        if ($GameLog) { Frame 'JOURNAL' $GameLog $txt } else { Frame 'JOURNAL' 'introuvable (voir -GameLog)' (Rgb 245 181 60) }
+        if ($GameLog) { Frame 'JOURNAL' $logLabel $txt } else { Frame 'JOURNAL' 'introuvable (voir -GameLog)' (Rgb 245 181 60) }
         foreach ($ip in $ips) { Frame 'PANNEAU' "http://${ip}:$Port/?t=$token" (Rgb 69 223 138) }
         if ($httpsError) { Frame 'HTTPS' "indisponible : $httpsError" (Rgb 245 181 60) }
         else { foreach ($ip in $ips) { Frame 'ECRAN ON' "https://${ip}:$httpsPort/?t=$token" (Rgb 69 223 138) } }
@@ -201,7 +222,7 @@ if ([ScPanel]::EnableAnsi()) {
     Write-Host ''
     Write-Host "  Panneau Star Citizen pret (version $version)." -ForegroundColor Cyan
     if ($DryRun) { Write-Host '  MODE SIMULATION : aucune touche ne sera envoyee.' -ForegroundColor Yellow }
-    if ($GameLog) { Write-Host "  Journal du jeu : $GameLog" }
+    if ($GameLog) { Write-Host "  Journal du jeu : $logLabel" }
     else { Write-Host '  Journal du jeu introuvable : position et juridiction indisponibles (voir -GameLog).' -ForegroundColor Yellow }
     Write-Host '  Ouvre une de ces adresses sur la tablette (meme reseau) :'
     foreach ($ip in $ips) { Write-Host "    http://${ip}:$Port/?t=$token" -ForegroundColor Green }

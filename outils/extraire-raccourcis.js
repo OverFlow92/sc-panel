@@ -1,6 +1,8 @@
 // Extrait les raccourcis par défaut de Star Citizen depuis Data.p4k et les écrit dans raccourcis-jeu.json.
 // À relancer après une mise à jour du jeu (Extraire-raccourcis.bat). Lecture seule : le jeu n'est pas modifié.
-//   node outils/extraire-raccourcis.js ["D:\...\StarCitizen\LIVE"]
+//   node outils/extraire-raccourcis.js                  tous les canaux installés (LIVE, PTU...)
+//   node outils/extraire-raccourcis.js "D:\...\StarCitizen\PTU"   un seul canal
+// LIVE -> raccourcis-jeu.json ; autre canal -> raccourcis-jeu-PTU.json (etc.).
 // Nécessite Node 22.15 ou plus récent (décompression zstd intégrée).
 'use strict';
 const fs = require('fs');
@@ -13,18 +15,28 @@ if (typeof zlib.zstdDecompressSync !== 'function') {
 }
 
 // --- Dossier du jeu ----------------------------------------------------------
-function findGame() {
-  if (process.argv[2]) return process.argv[2];
-  const tails = ['Program Files\\Roberts Space Industries\\StarCitizen\\LIVE', 'Roberts Space Industries\\StarCitizen\\LIVE', 'StarCitizen\\LIVE'];
-  for (let c = 67; c <= 90; c++) {
-    for (const t of tails) {
-      const dir = String.fromCharCode(c) + ':\\' + t;
-      if (fs.existsSync(path.join(dir, 'Data.p4k'))) return dir;
-    }
+const CHANNELS = ['LIVE', 'PTU', 'EPTU', 'HOTFIX', 'TECH-PREVIEW'];
+function findGames() {
+  const tails = ['Program Files\\Roberts Space Industries\\StarCitizen', 'Roberts Space Industries\\StarCitizen', 'StarCitizen'];
+  const found = [];
+  for (let c = 67; c <= 90; c++) for (const t of tails) for (const ch of CHANNELS) {
+    const dir = String.fromCharCode(c) + ':\\' + t + '\\' + ch;
+    if (fs.existsSync(path.join(dir, 'Data.p4k'))) found.push(dir);
   }
-  return null;
+  return found;
 }
-const game = findGame();
+// Sans argument : un passage par canal installé, chacun dans son propre processus.
+if (!process.argv[2]) {
+  const games = findGames();
+  if (!games.length) { console.error('Data.p4k introuvable. Indique le dossier du jeu en argument (ex. ...\\StarCitizen\\LIVE).'); process.exit(1); }
+  let failed = 0;
+  for (const dir of games) {
+    try { require('child_process').execFileSync(process.execPath, [__filename, dir], { stdio: 'inherit' }); }
+    catch (e) { failed++; }
+  }
+  process.exit(failed ? 1 : 0);
+}
+const game = process.argv[2];
 if (!game || !fs.existsSync(path.join(game, 'Data.p4k'))) {
   console.error('Data.p4k introuvable. Indique le dossier LIVE du jeu en argument.');
   process.exit(1);
@@ -162,8 +174,13 @@ for (const node of profile.children) {
 let build = '';
 try { build = JSON.parse(fs.readFileSync(path.join(game, 'build_manifest.id'), 'utf8')).Data.Branch; } catch (e) {}
 const out = { source: 'Data.p4k', jeu: build, extrait: new Date().toISOString().slice(0, 10), activationModes, actions };
-const dest = path.join(__dirname, '..', 'raccourcis-jeu.json');
+const channel = path.basename(path.resolve(game)).toUpperCase();
+out.canal = channel;
+const generic = path.join(__dirname, '..', 'raccourcis-jeu.json');
+const dest = channel === 'LIVE' ? generic : path.join(__dirname, '..', 'raccourcis-jeu-' + channel + '.json');
 fs.writeFileSync(dest, JSON.stringify(out, null, 1));
+// Sans LIVE installé, le fichier générique sert de secours au panneau.
+if (dest !== generic && !fs.existsSync(generic)) fs.writeFileSync(generic, JSON.stringify(out, null, 1));
 const bound = Object.values(actions).filter(a => a.keys.length).length;
-console.log('Raccourcis du jeu ' + (build || '?') + ' : ' + Object.keys(actions).length + ' actions, dont ' + bound + ' avec une touche clavier ou souris.');
+console.log('[' + channel + '] Raccourcis du jeu ' + (build || '?') + ' : ' + Object.keys(actions).length + ' actions, dont ' + bound + ' avec une touche clavier ou souris.');
 console.log('Écrit dans ' + dest);
