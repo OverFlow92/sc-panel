@@ -162,10 +162,11 @@
       <div class="eyebrow">Star Citizen · panneau tactile maison</div>
       <h1 class="brand">SC <span>PANEL</span></h1>
       <p class="lead">Ta tablette ou ton téléphone devient un tableau de bord de cockpit : tu touches un bouton, le PC envoie la touche au jeu.</p>
-      <p class="sub">Sur le même réseau que le PC, sans rien installer : pas d'application, pas de Node.js, juste un navigateur et un double-clic sur <code>Lancer.bat</code>.</p>
+      <p class="sub">Sur le même réseau que le PC, sans rien installer : pas d'application, juste un navigateur et un double-clic sur <code>Lancer.bat</code> sous Windows, ou <code>sh Lancer.sh</code> sous Linux.</p>
       <div class="tags">
-        <span class="tag">version <b>1.2.0</b></span>
-        <span class="tag">jeu <b>4.10</b></span>
+        <span class="tag">version <b>1.3.0</b></span>
+        <span class="tag">Windows <b>·</b> Linux</span>
+        <span class="tag">LIVE <b>·</b> PTU</span>
         <span class="tag">par <b>OverFlow92</b></span>
       </div>
     </div>
@@ -220,7 +221,7 @@
         <h2>Trois gestes, et le cockpit est sur la tablette</h2>
       </div>
       <div class="steps">
-        <div class="step mfd"><span class="n">ÉTAPE 1</span><h3>Lancer le serveur</h3><p>Double-clic sur <code>Lancer.bat</code> sur le PC de jeu. Une console affiche l'adresse à ouvrir et le journal des touches envoyées.</p></div>
+        <div class="step mfd"><span class="n">ÉTAPE 1</span><h3>Lancer le serveur</h3><p>Sur le PC de jeu : double-clic sur <code>Lancer.bat</code> (Windows) ou <code>sh Lancer.sh</code> (Linux). Une console affiche l'adresse à ouvrir et le journal des touches envoyées.</p></div>
         <div class="step mfd"><span class="n">ÉTAPE 2</span><h3>Ouvrir l'adresse</h3><p>Sur la tablette ou le téléphone, ouvre l'adresse affichée (même Wi-Fi). Ajoute-la à l'écran d'accueil : elle se lance en plein écran comme une application.</p></div>
         <div class="step mfd"><span class="n">ÉTAPE 3</span><h3>Jouer</h3><p>Chaque bouton envoie sa touche au jeu. En montant à bord, le panneau passe tout seul sur l'onglet Vol et prend la couleur du fabricant du vaisseau.</p></div>
       </div>
@@ -262,6 +263,8 @@
         <div class="mfd"><h3>Catalogue des 1 104 actions</h3><p>Recherche en français avec synonymes, y compris les actions cachées du menu du jeu. Une étoile ajoute l'action à tes Favoris sur cet appareil.</p></div>
         <div class="mfd"><h3>Évite les touches piégées</h3><p>Les combinaisons avec <kbd>F6</kbd> (prises par d'autres logiciels) et <kbd>F11</kbd> (le jeu y bascule le curseur et bloque le pilotage) ne sont jamais envoyées.</p></div>
         <div class="mfd"><h3>Bandeau d'infos en direct</h3><p>Vaisseau, lieu, juridiction, zone armistice, dernières notifications : tout vient du <code>Game.log</code>, relu en continu.</p></div>
+        <div class="mfd"><h3>Windows et Linux</h3><p>Sous Linux, un serveur en Python envoie les touches par un clavier virtuel du système : le jeu, lancé via Wine, Proton, Lutris ou LUG Helper, les reçoit comme d'un vrai clavier, sous X11 comme sous Wayland.</p></div>
+        <div class="mfd"><h3>LIVE, PTU, EPTU</h3><p>Le panneau trouve tous les canaux installés et suit celui qui tourne. Lance le PTU : il bascule dessus avec ses propres raccourcis et réglages, et le bandeau affiche le canal et sa version.</p></div>
         <div class="mfd"><h3>Couleurs et style</h3><p>Huit palettes de fabricants (RSI, Anvil, Aegis, Drake, MISC, Origin, Crusader, Argo), choisies automatiquement selon le vaisseau, style Standard ou MFD, animations propres à chaque marque.</p></div>
       </div>
     </div>
@@ -278,7 +281,7 @@
         <div class="rule key-rule"><b>Laisser une touche coincée</b><span>Bouton Relâcher toujours visible, et relâchement automatique de tout si la tablette ne donne plus de nouvelles pendant 3 secondes.</span></div>
         <div class="rule key-rule"><b>Écouter n'importe qui</b><span>Chaque PC a son propre jeton : sans lui, le serveur refuse les commandes.</span></div>
         <div class="rule key-rule"><b>Effacer tes réglages</b><span>Ton dossier <code>perso</code> (jeton, certificat, pages à toi) est conservé à chaque mise à jour et n'est jamais partagé.</span></div>
-        <div class="rule key-rule"><b>Demander d'installer quoi que ce soit</b><span>Tout tourne avec PowerShell, présent sur chaque Windows. L'archive partagée contient déjà les raccourcis du jeu.</span></div>
+        <div class="rule key-rule"><b>Demander d'installer quoi que ce soit</b><span>Tout tourne avec PowerShell, présent sur chaque Windows, ou Python 3, présent sur presque chaque Linux. L'archive partagée contient déjà les raccourcis du jeu.</span></div>
       </div>
     </div>
   </section>
@@ -287,31 +290,33 @@
     <div class="wrap">
       <div class="head">
         <div class="eyebrow">Où en est le projet</div>
-        <h2>Version 1.2.0, et la suite sur l'établi</h2>
+        <h2>Version 1.3.0, et la suite sur l'établi</h2>
       </div>
       <div class="status">
         <div class="mfd">
-          <span class="chip ok">Publié · 1.1.0</span>
+          <span class="chip ok">Nouveau · 1.3.0</span>
           <ul>
-            <li>13 onglets, catalogue, favoris, journal</li>
-            <li>Onglet Carte et actions cachées du jeu</li>
-            <li>Animations par fabricant, réglage dans ⚙</li>
-            <li>Touches F6 et F11 évitées, correctif F4</li>
-            <li>Archive de partage et dossier perso</li>
+            <li>Serveur Linux : Wine, Proton, Lutris, LUG Helper</li>
+            <li>Touches par clavier virtuel, X11 et Wayland</li>
+            <li>PTU, EPTU, HOTFIX trouvés tout seuls</li>
+            <li>Bascule automatique sur le canal lancé</li>
+            <li>Raccourcis propres à chaque canal</li>
           </ul>
         </div>
         <div class="mfd">
-          <span class="chip ok">Publié · 1.2.0</span>
+          <span class="chip ok">Déjà là · 1.1 et 1.2</span>
           <ul>
+            <li>13 onglets, catalogue, favoris, journal</li>
+            <li>Onglet Carte et actions cachées du jeu</li>
             <li>Pavé 3×3 de navigation MFD</li>
-            <li>Écriture des raccourcis dans le jeu, avec sauvegarde</li>
-            <li>Emotes en 7 catégories avec icônes</li>
-            <li>Double appui géré à l'écriture</li>
+            <li>Écriture des raccourcis dans le jeu</li>
+            <li>Emotes en 7 catégories, animations par fabricant</li>
           </ul>
         </div>
         <div class="mfd">
           <span class="chip next">Plus tard</span>
           <ul>
+            <li>Test en jeu sous Linux</li>
             <li>Tests en jeu des tourelles et invitations</li>
             <li>Prix du commerce (UEX)</li>
             <li>Partage de mission en un bouton</li>
