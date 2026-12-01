@@ -26,7 +26,9 @@ if (-not (Test-Path $readme)) {
         '',
         'token.txt    ton jeton (le favori de ta tablette en depend)',
         'cert.pfx     ton certificat HTTPS (garde l''ecran du telephone allume)',
-        'layout.json  facultatif : tes pages et boutons a toi (voir README, "Dossier perso")'
+        'layout.json  facultatif : tes pages et boutons a toi (voir README, "Dossier perso")',
+        'config.json  facultatif : emplacement du jeu s''il n''est pas trouve tout seul, par exemple',
+        '             { "jeu": "D:/Jeux/StarCitizen" }   (barres / ou doublees \\)'
     )
 }
 $version = 'dev'
@@ -44,11 +46,30 @@ if (Test-Path $tokenFile) {
 
 # Journal du jeu : un Game.log par canal installe (LIVE, PTU, EPTU, HOTFIX, TECH-PREVIEW).
 # Le serveur suit celui qui a ete ecrit le plus recemment, et bascule si on change de canal.
-# Sources : emplacements courants sur chaque disque, et dossiers notes par le lanceur RSI.
+# Sources, par ordre de priorite : -GameLog, perso\config.json ("jeu"), puis recherche automatique
+# (emplacements courants sur chaque disque, et dossiers notes par le lanceur RSI).
+$channels = 'LIVE', 'PTU', 'EPTU', 'HOTFIX', 'TECH-PREVIEW'
+$configWarning = $null
+function Resolve-GamePath([string]$p) {
+    # Accepte un Game.log, un dossier de canal (LIVE...) ou le dossier StarCitizen qui les contient.
+    $p = $p.Trim().Replace('/', '\')
+    if (-not $p) { return @() }
+    if ($p.ToLower().EndsWith('.log')) { if (Test-Path (Split-Path $p)) { return @($p) } else { return @() } }
+    if (Test-Path (Join-Path $p 'Data.p4k')) { return @(Join-Path $p 'Game.log') }
+    return @($channels | ForEach-Object { Join-Path $p $_ } | Where-Object { Test-Path (Join-Path $_ 'Data.p4k') } |
+        ForEach-Object { Join-Path $_ 'Game.log' })
+}
 $logList = @()
+$configFile = Join-Path $perso 'config.json'
 if ($GameLog) { $logList = @($GameLog) }
-else {
-    $channels = 'LIVE', 'PTU', 'EPTU', 'HOTFIX', 'TECH-PREVIEW'
+elseif (Test-Path $configFile) {
+    try {
+        $config = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($p in @($config.jeu)) { if ($p) { $logList += Resolve-GamePath ([string]$p) } }
+        if ($config.jeu -and $logList.Count -eq 0) { $configWarning = 'perso\config.json : jeu introuvable a ' + (@($config.jeu) -join ', ') }
+    } catch { $configWarning = 'perso\config.json illisible : ' + $_.Exception.Message }
+}
+if ($logList.Count -eq 0 -and -not $GameLog) {
     $dirs = @()
     foreach ($drive in Get-PSDrive -PSProvider FileSystem) {
         foreach ($tail in 'Program Files\Roberts Space Industries\StarCitizen', 'Roberts Space Industries\StarCitizen', 'StarCitizen') {
@@ -73,6 +94,9 @@ if ($logList.Count -gt 1) { $logLabel += ' (suit le plus recent)' }
 elseif ($logList.Count -eq 1) { $logLabel = $logList[0] }
 
 Add-Type -TypeDefinition (Get-Content (Join-Path $root 'ScPanel.cs') -Raw -Encoding UTF8)
+# Le journal du serveur attend que l'ecran d'accueil soit affiche (voir HoldLog plus bas) : la lecture
+# des raccourcis du jeu, lancee en arriere-plan par Start, ecrirait sinon au milieu.
+[ScPanel]::HoldLog($true)
 try {
     [ScPanel]::Start($root, $Port, $token, $DryRun.IsPresent, $Local.IsPresent, [string]$GameLog)
 } catch {
@@ -198,7 +222,8 @@ if ([ScPanel]::EnableAnsi()) {
         Write-Host ('  ' + $acc + [char]0x256D + $h + ' ' + $txt + 'SYSTEMES ' + $acc + ($h * ($inner - 11)) + [char]0x256E + $R)
         if ($DryRun) { Frame 'STATUT' "$diamond SIMULATION : aucune touche envoyee" (Rgb 245 181 60) }
         else { Frame 'STATUT' "$diamond EN LIGNE" (Rgb 69 223 138) }
-        if ($GameLog) { Frame 'JOURNAL' $logLabel $txt } else { Frame 'JOURNAL' 'introuvable (voir -GameLog)' (Rgb 245 181 60) }
+        if ($GameLog) { Frame 'JOURNAL' $logLabel $txt } else { Frame 'JOURNAL' 'introuvable : renseigne persoconfig.json' (Rgb 245 181 60) }
+        if ($configWarning) { Frame 'CONFIG' $configWarning (Rgb 245 181 60) }
         foreach ($ip in $ips) { Frame 'PANNEAU' "http://${ip}:$Port/?t=$token" (Rgb 69 223 138) }
         if ($httpsError) { Frame 'HTTPS' "indisponible : $httpsError" (Rgb 245 181 60) }
         else { foreach ($ip in $ips) { Frame 'ECRAN ON' "https://${ip}:$httpsPort/?t=$token" (Rgb 69 223 138) } }
@@ -223,7 +248,8 @@ if ([ScPanel]::EnableAnsi()) {
     Write-Host "  Panneau Star Citizen pret (version $version)." -ForegroundColor Cyan
     if ($DryRun) { Write-Host '  MODE SIMULATION : aucune touche ne sera envoyee.' -ForegroundColor Yellow }
     if ($GameLog) { Write-Host "  Journal du jeu : $logLabel" }
-    else { Write-Host '  Journal du jeu introuvable : position et juridiction indisponibles (voir -GameLog).' -ForegroundColor Yellow }
+    else { Write-Host '  Jeu introuvable : indique son dossier dans persoconfig.json, ex. { "jeu": "D:/Jeux/StarCitizen" }' -ForegroundColor Yellow }
+    if ($configWarning) { Write-Host "  $configWarning" -ForegroundColor Yellow }
     Write-Host '  Ouvre une de ces adresses sur la tablette (meme reseau) :'
     foreach ($ip in $ips) { Write-Host "    http://${ip}:$Port/?t=$token" -ForegroundColor Green }
     if ($httpsError) {
@@ -235,6 +261,7 @@ if ([ScPanel]::EnableAnsi()) {
     Write-Host '  Ctrl+C pour arreter.'
     Write-Host ''
 }
+[ScPanel]::HoldLog($false)
 
 try {
     $size = [string][Console]::WindowWidth + 'x' + [Console]::WindowHeight

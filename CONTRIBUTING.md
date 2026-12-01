@@ -24,5 +24,5 @@ Ce dernier point permet à l'auteur d'accorder une licence commerciale avec cont
 - **Rien qui bloque les commandes d'armes**, même en zone d'armistice : les zones de sécurité ne sont pas fiables, il faut toujours pouvoir se défendre.
 - **Pas de molette de souris** dans les boutons.
 - Aucune lecture de la mémoire du jeu ni injection de code : le panneau lit seulement les fichiers que le jeu écrit (Game.log, réglages de touches) et simule le clavier.
-- Ne pas inclure de contenu appartenant à CIG (logos, images, textes du jeu) dans le dépôt. `raccourcis-jeu.json` se génère chez chacun avec `Extraire-raccourcis.bat`.
+- Ne pas inclure de contenu appartenant à CIG (logos, images, textes du jeu) dans le dépôt. `raccourcis-jeu.json` se génère chez chacun : le serveur le lit dans le `Data.p4k` du joueur (classe `GameShortcuts` de `ScPanel.cs`, et son équivalent dans `sc-panel-linux.py` ; les deux doivent produire le même fichier).
 - Tester en mode simulation (`Lancer.bat -DryRun`) avant de proposer une modification.

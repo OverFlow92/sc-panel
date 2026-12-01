@@ -698,7 +698,7 @@ function renderInfo(s) {
     el.append(b, value, i);
   };
 
-  if (!s.log) { add('chip warn', 'Journal du jeu introuvable'); return; }
+  if (!s.log) { add('chip warn', 'Jeu introuvable : indique son dossier dans perso/config.json (voir la console du PC)'); return; }
   // Canal du jeu suivi : affiché seulement hors LIVE (PTU, EPTU...), pour ne pas se tromper de serveur.
   if (s.channel && s.channel !== 'LIVE') add('chip info', s.channel + (s.gameVersion ? ' ' + s.gameVersion : ''), 'Canal du jeu suivi par le panneau');
   if (s.armistice !== null) add('chip ' + (s.armistice ? 'ok' : 'warn'), s.armistice ? 'Armistice' : 'Hors armistice');
@@ -1283,7 +1283,11 @@ function buildColumns(p, page) {
 const DANGER_ACTIONS = /v_self_destruct|v_eject|v_emergency_exit|jettison/;
 let favorites = [];
 try { favorites = JSON.parse(store.get('sc-favs') || '[]'); } catch (e) { favorites = []; }
-const humanName = id => id.split('/').pop().replace(/^(v_|ui_|pl_|pc_)/, '').replace(/_/g, ' ');
+// Nom lisible tiré de l'identifiant (archive publique sans libellés) : "v_toggle_all_doors" -> "Toggle all doors".
+const humanName = id => {
+  const s = id.split('/').pop().replace(/^(v_|ui_|pl_|pc_)/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 // Noms français des actions utiles absentes du menu des touches du jeu (le jeu ne leur donne aucun nom).
 const HIDDEN_NAMES = {
   'mapui/mapui_action_planroute': 'Carte : tracer la route', 'mapui/mapui_action_clearroute': 'Carte : effacer la route',
@@ -1301,7 +1305,25 @@ const HIDDEN_NAMES = {
   'player/pc_conversation_option3': 'Dialogue : réponse 3', 'player/pc_conversation_option4': 'Dialogue : réponse 4',
   'player/pc_conversation_option5': 'Dialogue : réponse 5',
 };
-const HIDDEN_GROUPS = { mapui: 'Carte (starmap)', spaceship_scanning: 'Véhicules : scan', spaceship_auto_weapons: 'Armes automatiques', player: 'À pied' };
+// Noms de catégories propres au panneau : utilisés quand raccourcis-jeu.json n'a pas les textes du jeu
+// (archive publique) ou que le jeu n'en donne pas.
+const HIDDEN_GROUPS = {
+  mapui: 'Carte (starmap)', spaceship_scanning: 'Vaisseau : scan', spaceship_auto_weapons: 'Armes automatiques', player: 'À pied',
+  seat_general: 'Vaisseau : sièges et postes', spaceship_general: 'Vaisseau : cockpit', vehicle_mfd: 'Vaisseau : écrans MFD',
+  spaceship_view: 'Vaisseau : vue', spaceship_movement: 'Vol : pilotage', spaceship_quantum: 'Vol : quantique',
+  spaceship_docking: 'Vol : amarrage', spaceship_targeting: 'Vaisseau : ciblage', spaceship_targeting_advanced: 'Vaisseau : choix de cible',
+  spaceship_target_hailing: 'Vol : appel de cible', spaceship_radar: 'Vol : radar', spaceship_mining: 'Vaisseau : minage',
+  spaceship_salvage: 'Vaisseau : recyclage', turret_movement: 'Tourelle : mouvement', turret_advanced: 'Tourelle : avancé',
+  spaceship_weapons: 'Vaisseau : armes', spaceship_missiles: 'Vaisseau : missiles', spaceship_defensive: 'Vaisseau : défense',
+  spaceship_power: 'Vol : énergie', spaceship_hud: 'Vol : HUD', lights_controller: 'Lumières', vehicle_mobiglas: 'Véhicule : mobiGlas',
+  prone: 'À pied', tractor_beam: 'À pied : rayon tracteur', mining: 'À pied : minage', incapacitated: 'À pied : à terre',
+  hacking: 'Piratage', zero_gravity_eva: 'EVA', zero_gravity_traversal: 'EVA : déplacement', vehicle_general: 'Véhicule terrestre',
+  vehicle_driver: 'Véhicule terrestre : conduite', IFCS_controls: 'Vol : IFCS', default: 'Social et interface',
+  ui_textfield: 'Interface : texte', ui_notification: 'Social : invitations', player_emotes: 'Emotes',
+  player_input_optical_tracking: 'Suivi de la tête et VoIP', player_choice: 'Interactions', flycam: 'Caméra libre',
+  view_director_mode: 'Caméra avancée', character_customizer: 'Personnalisation du personnage',
+  RemoteRigidEntityController: 'Contrôle à distance', server_renderer: 'Serveur',
+};
 const cleanLabel = (label, id) => (label || HIDDEN_NAMES[id] || humanName(id)).replace(/\\n/g, ' ').replace(/\s*\((appuyer|maintenir)\)/gi, '').trim();
 // Une action sans touche dans le jeu reçoit une combinaison libre, mémorisée, à assigner dans les options du jeu.
 const FAV_POOL = ['ralt+f1', 'ralt+f2', 'ralt+f3', 'ralt+f4', 'ralt+f5', 'ralt+f7', 'ralt+f8', 'ralt+f12',
@@ -1383,7 +1405,8 @@ function renderCatalog() {
   const list = document.getElementById('cat-list');
   list.innerHTML = '';
   document.getElementById('cat-info').textContent = !gameDefaults ? 'Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat.'
-    : hits.length + ' action(s) sur ' + all.length + '. ★ ajoute un bouton dans l\'onglet Favoris de cet appareil, { } copie la ligne pour layout.json.';
+    : hits.length + ' action(s) sur ' + all.length + '. ★ ajoute un bouton dans l\'onglet Favoris de cet appareil, { } copie la ligne pour layout.json.'
+      + (gameDefaults.public ? ' Noms techniques : les libellés du jeu ne sont pas dans l\'archive publique (Extraire-raccourcis.bat les ajoute).' : '');
   for (const e of hits.slice(0, 150)) {
     const li = document.createElement('li');
     const main = node('div');

@@ -31,7 +31,7 @@ Conseils pour la tablette :
 
 Le panneau trouve tout seul les canaux installés (LIVE, PTU, EPTU, HOTFIX, TECH-PREVIEW), sur tous les disques et dans les dossiers notés par le lanceur RSI. Il suit le `Game.log` écrit le plus récemment : lance le PTU, le panneau bascule dessus en quelques secondes et se recharge, avec les raccourcis et les réglages perso du PTU. Hors LIVE, le bandeau affiche le canal et sa version (ex. `PTU 5.0.2`).
 
-`Extraire-raccourcis.bat` lit les raccourcis de chaque canal : `raccourcis-jeu.json` pour le LIVE, `raccourcis-jeu-PTU.json` pour le PTU, etc.
+Le serveur lit les raccourcis par défaut de chaque canal dans son `Data.p4k` : `raccourcis-jeu.json` pour le LIVE, `raccourcis-jeu-PTU.json` pour le PTU, etc. Il le fait tout seul au lancement, en arrière-plan, quand le fichier manque ou que le jeu a été mis à jour depuis ; la console affiche alors « raccourcis PTU a jour ». La lecture prend environ une seconde par canal et ne modifie pas le jeu.
 
 ## Sous Linux
 
@@ -42,7 +42,7 @@ Pour Star Citizen lancé via Wine, Proton, Lutris ou LUG Helper. Il faut seuleme
 
 Le jeu est cherché dans les préfixes Wine courants (`~/Games/star-citizen`, `~/.wine`, Steam/Proton, Lutris). Sinon : `sh Lancer.sh --game-log "/chemin/vers/StarCitizen/LIVE/Game.log"`. Simulation sans toucher au jeu : `sh Lancer.sh --dry-run`. L'adresse HTTPS (écran toujours allumé) demande `openssl`, presque toujours installé.
 
-Même panneau, même dossier `perso`, mêmes fonctions que sous Windows (canaux, journal, écriture des raccourcis). Les fichiers de raccourcis viennent de l'archive partagée depuis un PC Windows.
+Même panneau, même dossier `perso`, mêmes fonctions que sous Windows (canaux, journal, écriture des raccourcis, relecture des raccourcis par défaut dans `Data.p4k`). Avec Python 3.14 ou plus récent, cette relecture prend une seconde ; avant 3.14, Python n'a pas de décompresseur zstd et le panneau utilise le sien, plus lent (quelques secondes par canal, en arrière-plan, seulement après une mise à jour du jeu). En cas d'échec, la console l'indique et le panneau garde les fichiers fournis par l'archive.
 
 ## Sur téléphone
 
@@ -158,7 +158,7 @@ Un bouton peut désigner une action de Star Citizen plutôt qu'une touche :
 Le panneau cherche alors la touche lui-même, dans cet ordre :
 
 1. **Tes réglages perso** : le fichier `actionmaps.xml` du jeu, relu à chaque chargement de la page. Si tu changes un raccourci dans le jeu, recharge simplement la page.
-2. **Les raccourcis par défaut** : `raccourcis-jeu.json`, extrait de l'archive du jeu. Après une mise à jour de Star Citizen, double-clique sur `Extraire-raccourcis.bat` (Node.js 22.15 ou plus récent nécessaire), puis recharge la page.
+2. **Les raccourcis par défaut** : `raccourcis-jeu.json`, extrait de l'archive du jeu (`Data.p4k`). Après une mise à jour de Star Citizen, le serveur le relit tout seul à son lancement. Pour forcer la relecture sans relancer le serveur, double-clique sur `Extraire-raccourcis.bat` (rien à installer), puis recharge la page.
 3. **La touche écrite dans `keys`**, si l'action n'a aucune touche dans le jeu. Le bouton s'affiche alors en pointillés orange avec un « ! ». Il envoie quand même sa touche : dans les options du jeu, clique sur l'action, puis appuie sur le bouton du panneau pour l'enregistrer.
 
 Le type d'appui (bref, maintenu, double) suit aussi ce que le jeu attend, sauf si `mode` est précisé. `"mode": "momentary"` garde un appui qui dure tant que le doigt reste posé (c'est le cas de l'autodestruction).
@@ -270,6 +270,13 @@ Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé a
 - `token.txt` : ton jeton (le favori de ta tablette en dépend).
 - `cert.pfx` : ton certificat HTTPS (sous Linux : `cert.pem` et `key.pem`).
 - `sauvegardes/` : les copies de `actionmaps.xml` faites avant chaque écriture des raccourcis dans le jeu.
+- `config.json` (facultatif) : l'emplacement du jeu, si le panneau ne le trouve pas tout seul. Il accepte le dossier `StarCitizen` (tous ses canaux), un dossier de canal ou un `Game.log`, et prime sur la recherche automatique. Mets des `/` ou double les `\` :
+
+```json
+{ "jeu": "D:/Jeux/Roberts Space Industries/StarCitizen" }
+```
+
+  Sous Linux : `{ "jeu": "~/Games/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen" }`. Si le chemin est faux, la console le signale et la recherche automatique prend le relais.
 - `layout.json` (facultatif) : tes pages et boutons à toi. Une page portant le même nom qu'une page officielle la remplace, une page nouvelle s'ajoute, et `"masquer"` cache des onglets officiels :
 
 ```json
@@ -289,11 +296,13 @@ Si ce fichier contient une erreur, le panneau le signale au chargement et l'igno
 
 ## Donner le panneau à un ami
 
-1. Double-clique sur `Partager.bat` : il crée `SC-Panel-vX.Y.Z.zip` à côté du dossier `sc-panel`. L'archive contient tout le panneau, y compris les raccourcis du jeu, mais jamais ton dossier `perso`. Si Node.js est installé chez toi, les raccourcis sont relus avant d'être inclus.
+1. Double-clique sur `Partager.bat` : il crée deux archives à côté du dossier `sc-panel`, jamais avec ton dossier `perso`. Les raccourcis sont d'abord relus dans ton jeu, pour que l'archive soit à jour.
+   - `SC-Panel-vX.Y.Z.zip` : pour les amis, avec les raccourcis du jeu complets (libellés français compris).
+   - `SC-Panel-vX.Y.Z-public.zip` : pour une diffusion publique (release GitHub). Les raccourcis gardent les touches et les types d'appui, mais pas les textes du jeu (libellés, catégories), qui appartiennent à CIG. Le panneau marche pareil ; seul le catalogue affiche des noms techniques (« Toggle all doors »), avec des catégories propres au panneau.
 2. Ton ami décompresse l'archive où il veut, puis double-clique sur `Lancer.bat`. Au premier lancement, Windows demande d'autoriser PowerShell dans le pare-feu : il doit cocher **Réseaux privés**. Sous Linux, il lance `sh Lancer.sh` (voir « Sous Linux »).
 3. Il ouvre l'adresse affichée sur sa tablette ou son téléphone, sur le même Wi-Fi que son PC.
 
-Rien à installer chez lui : PowerShell est fourni avec Windows, et les raccourcis du jeu sont dans l'archive. Le panneau trouve tout seul son `Game.log` et ses réglages de touches, et crée son jeton et son certificat.
+Rien à installer chez lui : PowerShell est fourni avec Windows, et les raccourcis du jeu sont dans l'archive. Au lancement, son serveur les relit dans sa propre copie du jeu si elle est plus récente, ou si l'archive était la version publique (sans les libellés) : il retrouve ainsi les noms français. Le panneau trouve tout seul son `Game.log` et ses réglages de touches, et crée son jeton et son certificat.
 
 **Mettre à jour** : il ferme le serveur, décompresse la nouvelle archive par-dessus son dossier `sc-panel` (en remplaçant les fichiers), puis relance `Lancer.bat`. Son dossier `perso` est conservé. Le numéro de version s'affiche dans la fenêtre du serveur et en bas du menu ⚙.
 

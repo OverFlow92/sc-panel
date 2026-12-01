@@ -465,6 +465,801 @@ def find_game_logs():
     return found
 
 
+def resolve_game_path(p):
+    # Accepte un Game.log, un dossier de canal (LIVE...) ou le dossier StarCitizen qui les contient.
+    p = os.path.expanduser(p.strip())
+    if not p:
+        return []
+    if p.lower().endswith('.log'):
+        return [os.path.realpath(p)] if os.path.isdir(os.path.dirname(p)) else []
+    if os.path.isfile(os.path.join(p, 'Data.p4k')):
+        return [os.path.realpath(os.path.join(p, 'Game.log'))]
+    return [os.path.realpath(os.path.join(p, ch, 'Game.log')) for ch in CHANNELS
+            if os.path.isfile(os.path.join(p, ch, 'Data.p4k'))]
+
+
+def config_game_logs():
+    path = os.path.join(PERSO, 'config.json')
+    if not os.path.exists(path):
+        return [], None
+    try:
+        with open(path, encoding='utf-8') as f:
+            jeu = json.load(f).get('jeu')
+    except (OSError, ValueError) as e:
+        return [], 'perso/config.json illisible : %s' % e
+    paths = jeu if isinstance(jeu, list) else [jeu] if jeu else []
+    found = [r for p in paths if isinstance(p, str) for r in resolve_game_path(p)]
+    return found, ('perso/config.json : jeu introuvable a %s' % ', '.join(map(str, paths)) if paths and not found else None)
+
+
+# --- Raccourcis par défaut du jeu, lus dans Data.p4k ------------------------------------------
+# Data.p4k est une archive ZIP64 dont les fichiers sont compressés en zstd (méthode 100). On en lit
+# deux : defaultProfile.xml (XML binaire CryXmlB) et global.ini (textes français, anglais en secours).
+# Résultat : raccourcis-jeu.json (LIVE) ou raccourcis-jeu-<CANAL>.json, identique à celui du serveur
+# Windows (ScPanel.cs, classe GameShortcuts). Lecture seule.
+try:
+    from compression import zstd as _zstd_module  # Python 3.14 et plus
+except ImportError:
+    _zstd_module = None
+
+
+class ZstdError(ValueError):
+    pass
+
+
+def _fse_table(norm, log):
+    size = 1 << log
+    high = size - 1
+    nxt = [0] * len(norm)
+    sym = [0] * size
+    for s, c in enumerate(norm):
+        if c == -1:
+            sym[high] = s
+            high -= 1
+            nxt[s] = 1
+        else:
+            nxt[s] = c
+    step = (size >> 1) + (size >> 3) + 3
+    mask = size - 1
+    pos = 0
+    for s, c in enumerate(norm):
+        for _ in range(c):
+            sym[pos] = s
+            pos = (pos + step) & mask
+            while pos > high:
+                pos = (pos + step) & mask
+    if pos:
+        raise ZstdError('table FSE invalide')
+    bits = [0] * size
+    base = [0] * size
+    for u in range(size):
+        n = nxt[sym[u]]
+        nxt[sym[u]] = n + 1
+        b = log - (n.bit_length() - 1)
+        bits[u] = b
+        base[u] = (n << b) - size
+    return sym, bits, base, log
+
+
+_LL_DEFAULT = (4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 1, 1, 1, 1, 1, -1, -1, -1, -1)
+_ML_DEFAULT = (1, 4, 3, 2, 2, 2, 2, 2, 2) + (1,) * 37 + (-1,) * 7
+_OF_DEFAULT = (1, 1, 1, 1, 1, 1, 2, 2, 2) + (1,) * 15 + (-1,) * 5
+_LL_BASE = tuple(range(16)) + (16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536)
+_LL_BITS = (0,) * 16 + (1, 1, 1, 1, 2, 2, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+_ML_BASE = tuple(range(3, 35)) + (35, 37, 39, 41, 43, 47, 51, 59, 67, 83, 99, 131, 259, 515, 1027, 2051, 4099, 8195, 16387, 32771, 65539)
+_ML_BITS = (0,) * 32 + (1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+_TABLES = {}
+
+
+class _Zstd:
+    """Décompression zstd (RFC 8878) en Python pur, faute de module zstd avant Python 3.14."""
+
+    def __init__(self, data):
+        self.src = bytes(data) + bytes(16)
+        self.n = len(data)
+        self.ip = 0
+        self.out = bytearray()
+        if not _TABLES:
+            _TABLES['ll'] = _fse_table(_LL_DEFAULT, 6)
+            _TABLES['ml'] = _fse_table(_ML_DEFAULT, 6)
+            _TABLES['of'] = _fse_table(_OF_DEFAULT, 5)
+
+    # Flux de bits lu à rebours : rpos = nombre de bits restant à lire.
+    def back(self, start, length):
+        if length <= 0 or not self.src[start + length - 1]:
+            raise ZstdError('flux invalide')
+        self.rs = start
+        self.rp = (length - 1) * 8 + self.src[start + length - 1].bit_length() - 1
+
+    def read(self, n):
+        s = self.rp - n
+        self.rp = s
+        if s >= 0:
+            a = self.rs + (s >> 3)
+            return (int.from_bytes(self.src[a:a + 8], 'little') >> (s & 7)) & ((1 << n) - 1)
+        if s + n <= 0:
+            return 0
+        return (int.from_bytes(self.src[self.rs:self.rs + 8], 'little') << -s) & ((1 << n) - 1)
+
+    def counts(self, max_sym, max_log):
+        src, ip = self.src, self.ip
+
+        def peek(bp, n):
+            a = ip + (bp >> 3)
+            return (int.from_bytes(src[a:a + 4], 'little') >> (bp & 7)) & ((1 << n) - 1)
+        norm = [0] * (max_sym + 1)
+        log = peek(0, 4) + 5
+        bp = 4
+        if log > max_log:
+            raise ZstdError('precision FSE trop grande')
+        remaining = (1 << log) + 1
+        threshold = 1 << log
+        bits = log + 1
+        s = 0
+        prev0 = False
+        while remaining > 1 and s <= max_sym:
+            if prev0:
+                n0 = s
+                while True:
+                    r = peek(bp, 2)
+                    bp += 2
+                    n0 += r
+                    if r != 3:
+                        break
+                if n0 > max_sym:
+                    raise ZstdError('symbole FSE hors limites')
+                while s < n0:
+                    norm[s] = 0
+                    s += 1
+            mx = (2 * threshold - 1) - remaining
+            low = peek(bp, bits - 1)
+            if low < mx:
+                count = low
+                bp += bits - 1
+            else:
+                count = peek(bp, bits)
+                if count >= threshold:
+                    count -= mx
+                bp += bits
+            count -= 1
+            remaining -= -count if count < 0 else count
+            norm[s] = count
+            s += 1
+            prev0 = count == 0
+            while remaining < threshold:
+                bits -= 1
+                threshold >>= 1
+        if remaining != 1:
+            raise ZstdError('probabilites FSE invalides')
+        self.ip = ip + ((bp + 7) >> 3)
+        return norm, log
+
+    def huffman(self):
+        src = self.src
+        header = src[self.ip]
+        self.ip += 1
+        w = []
+        if header >= 128:
+            n = header - 127
+            for i in range(n):
+                b = src[self.ip + (i >> 1)]
+                w.append(b >> 4 if i % 2 == 0 else b & 15)
+            self.ip += (n + 1) >> 1
+        else:
+            end = self.ip + header
+            norm, log = self.counts(255, 6)
+            sym, bits, base, _ = _fse_table(norm, log)
+            self.back(self.ip, end - self.ip)
+            s1, s2 = self.read(log), self.read(log)
+            while True:
+                if len(w) > 253:
+                    raise ZstdError('trop de poids Huffman')
+                w.append(sym[s1])
+                s1 = base[s1] + self.read(bits[s1])
+                if self.rp < 0:
+                    w.append(sym[s2])
+                    break
+                w.append(sym[s2])
+                s2 = base[s2] + self.read(bits[s2])
+                if self.rp < 0:
+                    w.append(sym[s1])
+                    break
+            self.ip = end
+        total = sum(1 << (x - 1) for x in w if x)
+        if not total:
+            raise ZstdError('poids Huffman nuls')
+        log = total.bit_length()
+        rest = (1 << log) - total
+        if log > 11 or rest & (rest - 1):
+            raise ZstdError('arbre Huffman invalide')
+        w.append(rest.bit_length())
+        start = [0] * (log + 2)
+        nxt = 0
+        for k in range(1, log + 1):
+            start[k] = nxt
+            nxt += w.count(k) << (k - 1)
+        size = 1 << log
+        hsym = [0] * size
+        hbits = [0] * size
+        for s, k in enumerate(w):
+            if k:
+                n = 1 << (k - 1)
+                a = start[k]
+                hsym[a:a + n] = [s] * n
+                hbits[a:a + n] = [log + 1 - k] * n
+                start[k] += n
+        # Table à plusieurs symboles : tout ce que les log prochains bits décodent en entier.
+        mask = size - 1
+        msym = [None] * size
+        mbits = [0] * size
+        for v in range(size):
+            out = []
+            used = 0
+            cur = v
+            while True:
+                nb = hbits[cur]
+                if used + nb > log:
+                    break
+                out.append(hsym[cur])
+                used += nb
+                cur = (cur << nb) & mask
+            msym[v] = bytes(out)
+            mbits[v] = used
+        self.huf = (log, hsym, hbits, msym, mbits, max(len(x) for x in msym))
+
+    def huffman_stream(self, start, length, count, parts):
+        src = self.src
+        last = src[start + length - 1]
+        if not last:
+            raise ZstdError('flux Huffman invalide')
+        pos = (length - 1) * 8 + last.bit_length() - 1
+        log, hsym, hbits, msym, mbits, most = self.huf
+        mask = (1 << log) - 1
+        frombytes = int.from_bytes
+        chunks = []
+        done = 0
+        fast_end = count - most
+        while done <= fast_end and pos >= log:
+            s = pos - log
+            a = start + (s >> 3)
+            v = (frombytes(src[a:a + 3], 'little') >> (s & 7)) & mask
+            b = msym[v]
+            chunks.append(b)
+            done += len(b)
+            pos -= mbits[v]
+        tail = bytearray()
+        while done < count:
+            s = pos - log
+            if s >= 0:
+                a = start + (s >> 3)
+                v = (frombytes(src[a:a + 3], 'little') >> (s & 7)) & mask
+            else:
+                v = (frombytes(src[start:start + 3], 'little') << -s) & mask if pos > 0 else 0
+            tail.append(hsym[v])
+            pos -= hbits[v]
+            done += 1
+        if pos != 0:
+            raise ZstdError('flux Huffman mal termine')
+        chunks.append(bytes(tail))
+        parts.append(b''.join(chunks))
+
+    def literals(self):
+        src, ip = self.src, self.ip
+        b0 = src[ip]
+        kind, sf = b0 & 3, (b0 >> 2) & 3
+        if kind < 2:
+            if sf & 1 == 0:
+                size, ip = b0 >> 3, ip + 1
+            elif sf == 1:
+                size, ip = (b0 >> 4) + (src[ip + 1] << 4), ip + 2
+            else:
+                size, ip = (b0 >> 4) + (src[ip + 1] << 4) + (src[ip + 2] << 12), ip + 3
+            if kind == 0:
+                self.lit = src[ip:ip + size]
+                self.ip = ip + size
+            else:
+                self.lit = bytes([src[ip]]) * size
+                self.ip = ip + 1
+            return
+        hlen = 3 if sf < 2 else sf + 2
+        h = int.from_bytes(src[ip:ip + hlen], 'little')
+        self.ip = ip + hlen
+        bits = 10 if sf < 2 else 14 if sf == 2 else 18
+        regen = (h >> 4) & ((1 << bits) - 1)
+        comp = (h >> (4 + bits)) & ((1 << bits) - 1)
+        end = self.ip + comp
+        if kind == 2:
+            self.huffman()
+        elif getattr(self, 'huf', None) is None:
+            raise ZstdError('table Huffman absente')
+        parts = []
+        p = self.ip
+        if sf == 0:
+            self.huffman_stream(p, end - p, regen, parts)
+        else:
+            s1 = src[p] | src[p + 1] << 8
+            s2 = src[p + 2] | src[p + 3] << 8
+            s3 = src[p + 4] | src[p + 5] << 8
+            p += 6
+            s4 = end - p - s1 - s2 - s3
+            q = (regen + 3) // 4
+            if s4 <= 0:
+                raise ZstdError('flux Huffman invalides')
+            for size, count in ((s1, q), (s2, q), (s3, q), (s4, regen - 3 * q)):
+                self.huffman_stream(p, size, count, parts)
+                p += size
+        self.lit = b''.join(parts)
+        self.ip = end
+
+    def table(self, mode, max_sym, max_log, name):
+        if mode == 0:
+            return _TABLES[name]
+        if mode == 1:
+            s = self.src[self.ip]
+            self.ip += 1
+            return [s], [0], [0], 0
+        if mode == 2:
+            norm, log = self.counts(max_sym, max_log)
+            return _fse_table(norm, log)
+        prev = self.tables.get(name)
+        if prev is None:
+            raise ZstdError('table a reprendre absente')
+        return prev
+
+    def sequences(self, end):
+        src = self.src
+        ip = self.ip
+        b0 = src[ip]
+        ip += 1
+        if b0 < 128:
+            count = b0
+        elif b0 < 255:
+            count = ((b0 - 128) << 8) + src[ip]
+            ip += 1
+        else:
+            count = src[ip] + (src[ip + 1] << 8) + 0x7F00
+            ip += 2
+        self.ip = ip
+        lit = self.lit
+        out = self.out
+        lp = 0
+        if count:
+            modes = src[self.ip]
+            self.ip += 1
+            t = self.tables
+            t['ll'] = self.table(modes >> 6, 35, 9, 'll')
+            t['of'] = self.table((modes >> 4) & 3, 31, 8, 'of')
+            t['ml'] = self.table((modes >> 2) & 3, 52, 9, 'ml')
+            ll_sym, ll_bits, ll_base, ll_log = t['ll']
+            of_sym, of_bits, of_base, of_log = t['of']
+            ml_sym, ml_bits, ml_base, ml_log = t['ml']
+            self.back(self.ip, end - self.ip)
+            ls = self.read(ll_log)
+            os_ = self.read(of_log)
+            ms = self.read(ml_log)
+            pos = self.rp
+            start = self.rs
+            frombytes = int.from_bytes
+            r0, r1, r2 = self.rep
+            LLB, LLN, MLB, MLN = _LL_BASE, _LL_BITS, _ML_BASE, _ML_BITS
+            for i in range(count):
+                oc = of_sym[os_]
+                mc = ml_sym[ms]
+                lc = ll_sym[ls]
+                mb = MLN[mc]
+                lb = LLN[lc]
+                tot = oc + mb + lb
+                if tot:
+                    s = pos - tot
+                    if s < 0:
+                        raise ZstdError('flux de sequences epuise')
+                    a = start + (s >> 3)
+                    v = frombytes(src[a:a + 9], 'little') >> (s & 7)
+                    pos = s
+                    llen = LLB[lc] + (v & ((1 << lb) - 1))
+                    v >>= lb
+                    mlen = MLB[mc] + (v & ((1 << mb) - 1))
+                    v >>= mb
+                    ofv = (1 << oc) + (v & ((1 << oc) - 1))
+                else:
+                    llen = LLB[lc]
+                    mlen = MLB[mc]
+                    ofv = 1
+                if ofv > 3:
+                    off = ofv - 3
+                    r0, r1, r2 = off, r0, r1
+                else:
+                    idx = ofv - (0 if llen else -1) - 1
+                    if idx == 0:
+                        off = r0
+                    elif idx == 1:
+                        off = r1
+                        r0, r1 = off, r0
+                    else:
+                        off = r2 if idx == 2 else r0 - 1
+                        r0, r1, r2 = off, r0, r1
+                if i < count - 1:
+                    a1, a2, a3 = ll_bits[ls], ml_bits[ms], of_bits[os_]
+                    tot = a1 + a2 + a3
+                    if tot:
+                        s = pos - tot
+                        if s < 0:
+                            raise ZstdError('flux de sequences epuise')
+                        a = start + (s >> 3)
+                        v = frombytes(src[a:a + 5], 'little') >> (s & 7)
+                        pos = s
+                        os_ = of_base[os_] + (v & ((1 << a3) - 1))
+                        v >>= a3
+                        ms = ml_base[ms] + (v & ((1 << a2) - 1))
+                        v >>= a2
+                        ls = ll_base[ls] + (v & ((1 << a1) - 1))
+                    else:
+                        os_ = of_base[os_]
+                        ms = ml_base[ms]
+                        ls = ll_base[ls]
+                if llen:
+                    if lp + llen > len(lit):
+                        raise ZstdError('litteraux epuises')
+                    out += lit[lp:lp + llen]
+                    lp += llen
+                n = len(out)
+                if off <= 0 or off > n:
+                    raise ZstdError('distance invalide')
+                if off >= mlen:
+                    out += out[n - off:n - off + mlen]
+                else:
+                    chunk = out[n - off:]
+                    out += (chunk * (mlen // off + 1))[:mlen]
+            if pos != 0:
+                raise ZstdError('flux de sequences mal termine')
+            self.rep = [r0, r1, r2]
+        out += lit[lp:]
+
+    def run(self):
+        src, n = self.src, self.n
+        while self.ip + 4 <= n:
+            magic = int.from_bytes(src[self.ip:self.ip + 4], 'little')
+            if magic & 0xFFFFFFF0 == 0x184D2A50:
+                self.ip += 8 + int.from_bytes(src[self.ip + 4:self.ip + 8], 'little')
+                continue
+            if magic != 0xFD2FB528:
+                raise ZstdError('trame inconnue')
+            ip = self.ip + 4
+            fhd = src[ip]
+            ip += 1
+            fcs_flag, single, did = fhd >> 6, fhd & 0x20, fhd & 3
+            if fhd & 8:
+                raise ZstdError('en-tete invalide')
+            if not single:
+                ip += 1
+            if did:
+                raise ZstdError('dictionnaire non pris en charge')
+            ip += (1 if single else 0) if fcs_flag == 0 else 1 << fcs_flag
+            self.rep = [1, 4, 8]
+            self.huf = None
+            self.tables = {}
+            while True:
+                if ip + 3 > n:
+                    raise ZstdError('bloc tronque')
+                bh = src[ip] | src[ip + 1] << 8 | src[ip + 2] << 16
+                ip += 3
+                kind, size = (bh >> 1) & 3, bh >> 3
+                if kind == 0:
+                    self.out += src[ip:ip + size]
+                    ip += size
+                elif kind == 1:
+                    self.out += bytes([src[ip]]) * size
+                    ip += 1
+                elif kind == 2:
+                    self.ip = ip
+                    self.literals()
+                    self.sequences(ip + size)
+                    ip += size
+                else:
+                    raise ZstdError('type de bloc reserve')
+                if bh & 1:
+                    break
+            if fhd & 4:
+                ip += 4
+            self.ip = ip
+        return bytes(self.out)
+
+
+def zstd_decompress(data):
+    if _zstd_module:
+        return _zstd_module.decompress(data)
+    return _Zstd(data).run()
+
+
+SHORTCUT_FILES = (
+    ('data\\libs\\config\\defaultprofile.xml', 'profile'),
+    ('data\\localization\\french_(france)\\global.ini', 'fr'),
+    ('data\\localization\\english\\global.ini', 'en'),
+)
+
+
+def _p4k_entries(f):
+    """Repère les fichiers voulus dans le répertoire central (ZIP64) de Data.p4k."""
+    f.seek(0, 2)
+    size = f.tell()
+    tail_len = min(65536, size)
+    f.seek(size - tail_len)
+    tail = f.read(tail_len)
+    loc = tail.rfind(b'PK\x06\x07', 0, len(tail) - 16)
+    if loc < 0:
+        raise ValueError("Data.p4k : fin d'archive ZIP64 introuvable")
+    f.seek(int.from_bytes(tail[loc + 8:loc + 16], 'little'))
+    eocd = f.read(56)
+    cd_size = int.from_bytes(eocd[40:48], 'little')
+    cd_pos = int.from_bytes(eocd[48:56], 'little')
+    # Le répertoire central pèse plusieurs centaines de Mo : on y cherche les noms par morceaux
+    # (recherche en C, bien plus rapide que de lire les 1,4 million d'entrées une à une).
+    names = [(n.encode('ascii'), key) for n, key in SHORTCUT_FILES]
+    found = {}
+    chunk = 32 << 20
+    overlap = 64 + max(len(n) for n, _ in names)
+    pos = cd_pos
+    end = cd_pos + cd_size
+    while pos < end:
+        f.seek(pos)
+        block = f.read(min(chunk + overlap, end - pos))
+        low = block.lower()
+        for name, key in names:
+            i = low.find(name)
+            while i >= 0:
+                h = i - 46
+                if (0 <= h < chunk and block[h:h + 4] == b'PK\x01\x02'
+                        and int.from_bytes(block[h + 28:h + 30], 'little') == len(name)):
+                    found[key] = pos + h  # en cas de doublon, le dernier l'emporte
+                i = low.find(name, i + 1)
+        pos += chunk
+    entries = {}
+    for key, at in found.items():
+        f.seek(at)
+        head = f.read(46)
+        nlen, xlen = int.from_bytes(head[28:30], 'little'), int.from_bytes(head[30:32], 'little')
+        extra = f.read(nlen + xlen)[nlen:]
+        method = int.from_bytes(head[10:12], 'little')
+        csize = int.from_bytes(head[20:24], 'little')
+        usize = int.from_bytes(head[24:28], 'little')
+        off = int.from_bytes(head[42:46], 'little')
+        x = 0
+        while x + 4 <= len(extra):
+            tag, length = int.from_bytes(extra[x:x + 2], 'little'), int.from_bytes(extra[x + 2:x + 4], 'little')
+            if tag == 1:
+                q = x + 4
+                if usize == 0xFFFFFFFF:
+                    usize = int.from_bytes(extra[q:q + 8], 'little')
+                    q += 8
+                if csize == 0xFFFFFFFF:
+                    csize = int.from_bytes(extra[q:q + 8], 'little')
+                    q += 8
+                if off == 0xFFFFFFFF:
+                    off = int.from_bytes(extra[q:q + 8], 'little')
+            x += 4 + length
+        entries[key] = (method, csize, off)
+    return entries
+
+
+def _p4k_read(f, entry):
+    import zlib
+    method, csize, off = entry
+    f.seek(off)
+    h = f.read(30)
+    f.seek(off + 30 + int.from_bytes(h[26:28], 'little') + int.from_bytes(h[28:30], 'little'))
+    data = f.read(csize)
+    if method == 100:
+        return zstd_decompress(data)
+    if method == 8:
+        return zlib.decompress(data, -15)
+    return data
+
+
+def _read_ini(data):
+    out = {}
+    if data is None:
+        return out
+    text = data.decode('utf-8', 'replace')
+    if text.startswith('﻿'):
+        text = text[1:]
+    for line in text.split('\n'):
+        if line.endswith('\r'):
+            line = line[:-1]
+        i = line.find('=')
+        if i > 0:
+            k = line[:i]
+            if k.endswith(',P'):
+                k = k[:-2]
+            out[k] = line[i + 1:]
+    return out
+
+
+def _parse_cryxml(b):
+    if b[:7] != b'CryXmlB':
+        raise ValueError('format inattendu pour defaultProfile.xml')
+
+    def u(o):
+        return int.from_bytes(b[o:o + 4], 'little')
+    node_pos, node_count, attr_pos, child_pos, str_pos = u(12), u(16), u(20), u(28), u(36)
+    cache = {}
+
+    def text(o):
+        s = cache.get(o)
+        if s is None:
+            start = str_pos + o
+            end = b.find(b'\0', start)
+            s = cache[o] = b[start:end if end >= 0 else len(b)].decode('utf-8', 'replace')
+        return s
+    nodes = []
+    for i in range(node_count):
+        o = node_pos + i * 28
+        ac, first = int.from_bytes(b[o + 8:o + 10], 'little'), u(o + 16)
+        attrs = {}
+        for a in range(ac):
+            p = attr_pos + (first + a) * 8
+            attrs[text(u(p))] = text(u(p + 4))
+        nodes.append({'tag': text(u(o)), 'attrs': attrs, 'n': int.from_bytes(b[o + 10:o + 12], 'little'),
+                      'first': u(o + 20), 'children': []})
+    for n in nodes:
+        for c in range(n['n']):
+            n['children'].append(nodes[u(child_pos + (n['first'] + c) * 4)])
+    return nodes[0]
+
+
+_MODS = ('lalt', 'ralt', 'lctrl', 'rctrl', 'lshift', 'rshift')
+_ALIAS = {'np_add': 'npplus', 'np_subtract': 'npminus', 'np_multiply': 'npmultiply', 'np_divide': 'npdivide',
+          'np_period': 'npperiod', 'np_enter': 'npenter', 'print': 'printscreen', 'pgdown': 'pgdn',
+          'escape': 'esc', 'capslock': 'capslock'}
+
+
+def _to_panel(value):
+    if not value:
+        return None
+    s = re.sub(r'^(kb|mo)[0-9]+_', '', value.strip().lower(), count=1)
+    if not s:
+        return None
+    parts = [_ALIAS.get(x) or re.sub(r'^np_([0-9])$', r'np\1', x) for x in s.split('+')]
+    return '+'.join(sorted(x for x in parts if x in _MODS) + [x for x in parts if x not in _MODS])
+
+
+def _js_order(d):
+    """Ordre des clés d'un objet JavaScript : clés entières d'abord, croissantes."""
+    def index(k):
+        return k.isascii() and k.isdigit() and (k == '0' or k[0] != '0') and int(k) < 4294967295
+    ints = [k for k in d if index(k)]
+    if not ints:
+        return d
+    return {k: d[k] for k in sorted(ints, key=int) + [k for k in d if not index(k)]}
+
+
+def shortcuts_target(game_dir):
+    ch = os.path.basename(os.path.normpath(os.path.abspath(game_dir))).upper()
+    return os.path.join(ROOT, 'raccourcis-jeu.json' if ch == 'LIVE' else 'raccourcis-jeu-%s.json' % ch)
+
+
+def _game_build(game_dir):
+    try:
+        with open(os.path.join(game_dir, 'build_manifest.id'), encoding='utf-8') as f:
+            return json.load(f)['Data'].get('Branch')
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ''
+
+
+def shortcuts_stale(game_dir):
+    """Raison de régénérer le JSON du canal, ou None s'il est à jour."""
+    dest = shortcuts_target(game_dir)
+    try:
+        t = os.path.getmtime(dest)
+    except OSError:
+        return 'absent'
+    for name in ('Data.p4k', 'build_manifest.id'):
+        try:
+            if os.path.getmtime(os.path.join(game_dir, name)) > t:
+                return 'jeu mis a jour'
+        except OSError:
+            pass
+    try:
+        with open(dest, encoding='utf-8', errors='replace') as f:
+            head = f.read(4096)
+    except OSError:
+        return 'illisible'
+    if re.search(r'"public"\s*:\s*true', head):
+        return 'sans libelles'
+    build = _game_build(game_dir)
+    m = re.search(r'"jeu"\s*:\s*"((?:[^"\\]|\\.)*)"', head)
+    if build and m and m.group(1) != build:
+        return 'autre version'
+    return None
+
+
+def extract_shortcuts(game_dir):
+    """Lit Data.p4k et écrit le JSON du canal. Renvoie le résumé affiché dans la console."""
+    with open(os.path.join(game_dir, 'Data.p4k'), 'rb') as f:
+        entries = _p4k_entries(f)
+        if 'profile' not in entries:
+            raise ValueError('defaultProfile.xml absent de Data.p4k')
+        profile = _parse_cryxml(_p4k_read(f, entries['profile']))
+        fr = _read_ini(_p4k_read(f, entries['fr']) if 'fr' in entries else None)
+        en = _read_ini(_p4k_read(f, entries['en']) if 'en' in entries else None)
+
+    def label(k):
+        if not k or not k.startswith('@'):
+            return ''
+        return fr.get(k[1:]) or en.get(k[1:]) or ''
+
+    def is_english(k):
+        return bool(k and k.startswith('@') and not fr.get(k[1:]) and en.get(k[1:]))
+    modes = {}
+    actions = {}
+    for node in profile['children']:
+        if node['tag'] == 'ActivationModes':
+            for m in node['children']:
+                modes[m['attrs'].get('name', 'undefined')] = _js_order(m['attrs'])
+        if node['tag'] != 'actionmap':
+            continue
+        name = node['attrs'].get('name', 'undefined')
+        for a in node['children']:
+            if a['tag'] != 'action':
+                continue
+            keys = []
+            for dev in ('keyboard', 'mouse'):
+                keys.append(_to_panel(a['attrs'].get(dev)))
+                for c in a['children']:
+                    if c['tag'] == dev:
+                        keys.append(_to_panel(c['attrs'].get('input')))
+                        keys.extend(_to_panel(d['attrs'].get('input')) for d in c['children'])
+            act = {'keys': list(dict.fromkeys(k for k in keys if k)),
+                   'mode': a['attrs'].get('activationMode') or '',
+                   'label': label(a['attrs'].get('UILabel')) or label(a['attrs'].get('UIDescription')),
+                   'group': label(node['attrs'].get('UILabel'))}
+            # Sans UILabel, l'action n'apparaît pas dans le menu des touches du jeu, mais elle fonctionne.
+            if not a['attrs'].get('UILabel'):
+                act['hidden'] = True
+            elif is_english(a['attrs'].get('UILabel')):
+                act['en'] = True
+            actions[name + '/' + a['attrs'].get('name', 'undefined')] = act
+    channel = os.path.basename(os.path.normpath(os.path.abspath(game_dir))).upper()
+    out = {'source': 'Data.p4k'}
+    build = _game_build(game_dir)
+    if build is not None:
+        out['jeu'] = build
+    out['extrait'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    out['activationModes'] = _js_order(modes)
+    out['actions'] = _js_order(actions)
+    out['canal'] = channel
+    text = json.dumps(out, indent=1, ensure_ascii=False)
+    dest = shortcuts_target(game_dir)
+    generic = os.path.join(ROOT, 'raccourcis-jeu.json')
+    targets = [dest] + ([generic] if dest != generic and not os.path.exists(generic) else [])
+    for path in targets:
+        with open(path + '.tmp', 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        os.replace(path + '.tmp', path)
+    bound = sum(1 for a in actions.values() if a['keys'])
+    return '%d actions, dont %d avec une touche clavier ou souris' % (len(actions), bound)
+
+
+def refresh_shortcuts():
+    """Régénère raccourcis-jeu*.json pour chaque canal dont le fichier manque ou date d'avant la
+    dernière mise à jour du jeu. En cas d'échec, le fichier existant (celui de l'archive) reste servi."""
+    dirs = []
+    for p in LOG_CANDIDATES:
+        d = os.path.dirname(p)
+        if os.path.isfile(os.path.join(d, 'Data.p4k')) and d not in dirs:
+            dirs.append(d)
+    for d in dirs:
+        ch = os.path.basename(d).upper()
+        try:
+            why = shortcuts_stale(d)
+            if not why:
+                continue
+            how = '' if _zstd_module else ', decodeur zstd en Python : quelques secondes'
+            log('raccourcis %s : lecture de Data.p4k (%s%s)...' % (ch, why, how))
+            log('raccourcis %s a jour : %s' % (ch, extract_shortcuts(d)))
+        except Exception as e:  # le panneau garde le fichier existant
+            log('ECHEC raccourcis %s : %s (le fichier existant reste utilise)' % (ch, e))
+
+
 # --- Fichiers servis ---------------------------------------------------------------------
 def shortcuts_file():
     with STATE_LOCK:
@@ -741,8 +1536,10 @@ def main():
             print(AMBER + UINPUT_HELP + RESET)
             sys.exit(1)
 
+    # Ordre : --game-log, variable SC_PANEL_GAME_LOG, perso/config.json ("jeu"), puis recherche automatique.
     env_logs = [p for p in os.environ.get('SC_PANEL_GAME_LOG', '').split(':') if p]
-    LOG_CANDIDATES = [os.path.realpath(p) for p in (args.game_log or env_logs)] or find_game_logs()
+    config_logs, config_warning = config_game_logs()
+    LOG_CANDIDATES = [os.path.realpath(p) for p in (args.game_log or env_logs)] or config_logs or find_game_logs()
     LOG_PATH = pick_log()
     if LOG_PATH:
         threading.Thread(target=follow_log, daemon=True).start()
@@ -776,7 +1573,9 @@ def main():
         names = ', '.join(os.path.basename(os.path.dirname(p)) for p in LOG_CANDIDATES)
         print('  Journal du jeu : %s' % (names + ' (suit le plus recent)' if len(LOG_CANDIDATES) > 1 else LOG_CANDIDATES[0]))
     else:
-        print('  %sJournal du jeu introuvable : bandeau d\'infos indisponible (voir --game-log).%s' % (AMBER, RESET))
+        print('  %sJeu introuvable : indique son dossier dans perso/config.json, ex. { "jeu": "~/Games/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen" }%s' % (AMBER, RESET))
+    if config_warning:
+        print('  %s%s%s' % (AMBER, config_warning, RESET))
     print('  Ouvre une de ces adresses sur la tablette (meme reseau) :')
     for ip in ips:
         print('    %shttp://%s:%d/?t=%s%s' % (GREEN, ip, args.port, TOKEN, RESET))
@@ -787,6 +1586,8 @@ def main():
     else:
         print('  %sAdresse HTTPS indisponible (%s) : l\'ecran de la tablette pourra se mettre en veille.%s' % (DIM, https_error, RESET))
     print('  Ctrl+C pour arreter.\n')
+    # Raccourcis par défaut relus dans Data.p4k si le jeu a changé (après l'accueil, pour ne pas s'y mêler).
+    threading.Thread(target=refresh_shortcuts, daemon=True).start()
     try:
         while True:
             time.sleep(3600)

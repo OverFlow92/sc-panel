@@ -550,6 +550,12 @@ public static class ScPanel
         }
         Listen(port, localOnly, null);
 
+        // Raccourcis par défaut relus dans Data.p4k si le jeu a changé, sans retarder le démarrage.
+        var shortcuts = new Thread(RefreshShortcuts);
+        shortcuts.IsBackground = true;
+        shortcuts.Priority = ThreadPriority.BelowNormal;
+        shortcuts.Start();
+
         var watchdog = new Thread(() =>
         {
             while (true)
@@ -663,7 +669,7 @@ public static class ScPanel
         {
             if (path == "/" || path == "/index.html") SendFile(s, "panel.html", "text/html; charset=utf-8");
             else if (path == "/layout.json") SendFile(s, "layout.json", "application/json; charset=utf-8");
-            // Raccourcis par défaut du jeu (outils/extraire-raccourcis.js) et réglages perso du joueur, relus à chaque demande.
+            // Raccourcis par défaut du jeu (lus dans Data.p4k, voir GameShortcuts) et réglages perso du joueur, relus à chaque demande.
             else if (path == "/raccourcis-jeu.json") SendOptional(s, ShortcutsFile(), "application/json; charset=utf-8");
             else if (path == "/actionmaps.xml") SendOptional(s, UserActionMaps(), "application/xml; charset=utf-8");
             // Pages et boutons propres à cette installation, conservés lors des mises à jour.
@@ -784,6 +790,37 @@ public static class ScPanel
             if (File.Exists(own)) return own;
         }
         return Path.Combine(Root, "raccourcis-jeu.json");
+    }
+
+    // Régénère raccourcis-jeu*.json pour chaque canal installé dont le fichier manque ou date d'avant
+    // la dernière mise à jour du jeu. En cas d'échec, le fichier existant (celui de l'archive) reste servi.
+    static void RefreshShortcuts()
+    {
+        var dirs = new List<string>();
+        foreach (var log in LogCandidates)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(log);
+                if (File.Exists(Path.Combine(dir, "Data.p4k")) && !dirs.Contains(dir)) dirs.Add(dir);
+            }
+            catch (Exception) { }
+        }
+        foreach (var dir in dirs)
+        {
+            string ch = Path.GetFileName(dir).ToUpperInvariant();
+            try
+            {
+                string why = GameShortcuts.WhyStale(Root, dir);
+                if (why == null) continue;
+                Log("raccourcis " + ch + " : lecture de Data.p4k (" + why + ")...");
+                Log("raccourcis " + ch + " a jour : " + GameShortcuts.Extract(Root, dir));
+            }
+            catch (Exception e)
+            {
+                Log("ECHEC raccourcis " + ch + " : " + e.Message + " (le fichier existant reste utilise)");
+            }
+        }
     }
 
     // Réglages de touches du joueur, à côté du Game.log : LIVE\user\client\0\Profiles\default\actionmaps.xml
@@ -935,6 +972,822 @@ public static class ScPanel
             string time = DateTime.Now.ToString("HH:mm:ss");
             if (!Ansi) { Console.WriteLine(time + "  " + (DryRun ? "[simulation] " : "") + msg); return; }
             Console.WriteLine("  " + Rgb(70, 85, 100) + time + " " + Rgb(60, 200, 245) + "│ " + (DryRun ? Rgb(180, 140, 255) + "SIM " : "") + Paint(msg) + Reset);
+        }
+    }
+}
+
+// --- Raccourcis par défaut du jeu, lus dans Data.p4k ----------------------------------------------
+// Data.p4k est une archive ZIP64 dont les fichiers sont compressés en zstd (méthode 100). On en lit
+// deux : defaultProfile.xml (XML binaire CryXmlB) et global.ini (textes français, anglais en secours).
+// Résultat : raccourcis-jeu.json (LIVE) ou raccourcis-jeu-<CANAL>.json, au même format que
+// l'ancien outils/extraire-raccourcis.js (JSON.stringify(..., null, 1)). Lecture seule.
+public static class GameShortcuts
+{
+    // Fichier JSON d'un canal : raccourcis-jeu.json pour le LIVE, raccourcis-jeu-PTU.json sinon.
+    public static string Target(string root, string gameDir)
+    {
+        string ch = Channel(gameDir);
+        return Path.Combine(root, ch == "LIVE" ? "raccourcis-jeu.json" : "raccourcis-jeu-" + ch + ".json");
+    }
+
+    static string Channel(string gameDir)
+    {
+        return Path.GetFileName(Path.GetFullPath(gameDir).TrimEnd('\\', '/')).ToUpperInvariant();
+    }
+
+    // Raison de régénérer le JSON du canal, ou null s'il est à jour : absent, plus ancien que le jeu,
+    // sans libellés (archive publique) ou d'une autre version du jeu.
+    public static string WhyStale(string root, string gameDir)
+    {
+        string dest = Target(root, gameDir);
+        if (!File.Exists(dest)) return "absent";
+        DateTime t = File.GetLastWriteTimeUtc(dest);
+        foreach (string f in new[] { "Data.p4k", "build_manifest.id" })
+        {
+            string p = Path.Combine(gameDir, f);
+            if (File.Exists(p) && File.GetLastWriteTimeUtc(p) > t) return "jeu mis a jour";
+        }
+        string head;
+        using (var r = new StreamReader(dest, Encoding.UTF8))
+        {
+            var b = new char[4096];
+            head = new string(b, 0, r.ReadBlock(b, 0, b.Length));
+        }
+        if (Regex.IsMatch(head, @"""public""\s*:\s*true")) return "sans libelles";
+        string build = Build(gameDir);
+        var m = Regex.Match(head, @"""jeu""\s*:\s*""((?:[^""\\]|\\.)*)""");
+        if (build != null && build.Length > 0 && m.Success && m.Groups[1].Value != build) return "autre version";
+        return null;
+    }
+
+    // Lit Data.p4k et écrit le JSON du canal. Renvoie le résumé affiché dans la console.
+    public static string Extract(string root, string gameDir)
+    {
+        string p4k = Path.Combine(gameDir, "Data.p4k");
+        if (!File.Exists(p4k)) throw new FileNotFoundException("Data.p4k introuvable dans " + gameDir);
+        byte[] profile, fr, en;
+        using (var fs = new FileStream(p4k, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16))
+        {
+            var entries = FindEntries(fs);
+            profile = ReadEntry(fs, entries, "profile");
+            fr = ReadEntry(fs, entries, "fr");
+            en = ReadEntry(fs, entries, "en");
+        }
+        if (profile == null) throw new InvalidDataException("defaultProfile.xml absent de Data.p4k");
+        string channel = Channel(gameDir);
+        var actions = new JsMap();
+        var json = BuildJson(profile, ReadIni(fr), ReadIni(en), Build(gameDir), channel, actions);
+        string dest = Target(root, gameDir);
+        WriteAtomic(dest, json);
+        // Sans LIVE installé, le fichier générique sert de secours au panneau.
+        string generic = Path.Combine(root, "raccourcis-jeu.json");
+        if (dest != generic && !File.Exists(generic)) WriteAtomic(generic, json);
+        int bound = 0;
+        foreach (object a in actions.Values) if (((List<string>)((JsMap)a)["keys"]).Count > 0) bound++;
+        return actions.Count + " actions, dont " + bound + " avec une touche clavier ou souris";
+    }
+
+    static void WriteAtomic(string dest, string text)
+    {
+        string tmp = dest + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        if (File.Exists(dest)) File.Replace(tmp, dest, null);
+        else File.Move(tmp, dest);
+    }
+
+    // Branche du jeu notée par le lanceur : build_manifest.id -> Data.Branch ("sc-alpha-4.10.0").
+    // null si le fichier n'a pas de branche (la clé "jeu" est alors omise, comme le faisait Node).
+    static string Build(string gameDir)
+    {
+        string text;
+        try { text = File.ReadAllText(Path.Combine(gameDir, "build_manifest.id"), Encoding.UTF8); }
+        catch (Exception) { return ""; }
+        var m = Regex.Match(text, @"""Branch""\s*:\s*""((?:[^""\\]|\\.)*)""");
+        if (!m.Success) return text.Trim().StartsWith("{") ? null : "";
+        return Regex.Unescape(m.Groups[1].Value);
+    }
+
+    // --- Archive p4k -------------------------------------------------------------------------------
+    class Entry { public int Method; public long CSize, USize, Offset; }
+
+    static readonly string[][] Wanted = {
+        new[] { "data\\libs\\config\\defaultprofile.xml", "profile" },
+        new[] { "data\\localization\\french_(france)\\global.ini", "fr" },
+        new[] { "data\\localization\\english\\global.ini", "en" },
+    };
+
+    static uint U32(byte[] b, int i) { return BitConverter.ToUInt32(b, i); }
+    static ushort U16(byte[] b, int i) { return BitConverter.ToUInt16(b, i); }
+    static long U64(byte[] b, int i) { return (long)BitConverter.ToUInt64(b, i); }
+
+    static byte[] ReadAt(FileStream fs, long pos, int len)
+    {
+        var b = new byte[len];
+        fs.Position = pos;
+        for (int done = 0; done < len; )
+        {
+            int r = fs.Read(b, done, len - done);
+            if (r <= 0) throw new EndOfStreamException("Data.p4k tronque");
+            done += r;
+        }
+        return b;
+    }
+
+    static Dictionary<string, Entry> FindEntries(FileStream fs)
+    {
+        long size = fs.Length;
+        int tailLen = (int)Math.Min(65536, size);
+        byte[] tail = ReadAt(fs, size - tailLen, tailLen);
+        int loc = -1;
+        for (int i = tail.Length - 20; i >= 0; i--) if (U32(tail, i) == 0x07064b50) { loc = i; break; }
+        if (loc < 0) throw new InvalidDataException("Data.p4k : fin d'archive ZIP64 introuvable");
+        byte[] eocd = ReadAt(fs, U64(tail, loc + 8), 56);
+        long count = U64(eocd, 32), cdSize = U64(eocd, 40), cdPos = U64(eocd, 48), cdEnd = cdPos + cdSize;
+
+        // Répertoire central lu par morceaux : il pèse plusieurs centaines de Mo.
+        var found = new Dictionary<string, Entry>();
+        var buf = new byte[(16 << 20) + 3 * 65536 + 64];
+        int have = 0, p = 0;
+        long pos = cdPos;
+        fs.Position = pos;
+        for (long n = 0; n < count; n++)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int need = pass == 0 ? 46 : 46 + U16(buf, p + 28) + U16(buf, p + 30) + U16(buf, p + 32);
+                if (have - p >= need) continue;
+                Buffer.BlockCopy(buf, p, buf, 0, have - p);
+                have -= p; p = 0;
+                while (have < need)
+                {
+                    int r = fs.Read(buf, have, (int)Math.Min(buf.Length - have, Math.Max(0, cdEnd - pos)));
+                    if (r <= 0) throw new InvalidDataException("Data.p4k : repertoire central tronque");
+                    have += r; pos += r;
+                }
+            }
+            if (U32(buf, p) != 0x02014b50) throw new InvalidDataException("Data.p4k : repertoire central illisible");
+            int nlen = U16(buf, p + 28), xlen = U16(buf, p + 30), clen = U16(buf, p + 32);
+            foreach (var w in Wanted)
+            {
+                if (w[0].Length != nlen || !SameName(buf, p + 46, w[0])) continue;
+                var e = new Entry { Method = U16(buf, p + 10), CSize = U32(buf, p + 20), USize = U32(buf, p + 24), Offset = U32(buf, p + 42) };
+                for (int x = p + 46 + nlen, end = x + xlen; x + 4 <= end; )
+                {
+                    int id = U16(buf, x), len = U16(buf, x + 2);
+                    if (id == 0x0001)
+                    {
+                        int q = x + 4;
+                        if (e.USize == 0xffffffffL) { e.USize = U64(buf, q); q += 8; }
+                        if (e.CSize == 0xffffffffL) { e.CSize = U64(buf, q); q += 8; }
+                        if (e.Offset == 0xffffffffL) e.Offset = U64(buf, q);
+                    }
+                    x += 4 + len;
+                }
+                found[w[1]] = e;
+            }
+            p += 46 + nlen + xlen + clen;
+        }
+        return found;
+    }
+
+    static bool SameName(byte[] b, int at, string lower)
+    {
+        for (int i = 0; i < lower.Length; i++)
+        {
+            int c = b[at + i];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (c != lower[i]) return false;
+        }
+        return true;
+    }
+
+    static byte[] ReadEntry(FileStream fs, Dictionary<string, Entry> entries, string key)
+    {
+        Entry e;
+        if (!entries.TryGetValue(key, out e)) return null;
+        byte[] h = ReadAt(fs, e.Offset, 30);
+        byte[] data = ReadAt(fs, e.Offset + 30 + U16(h, 26) + U16(h, 28), (int)e.CSize);
+        if (e.Method == 100) return Zstd.Decompress(data, (int)Math.Min(e.USize, int.MaxValue));
+        if (e.Method == 8)
+        {
+            using (var z = new System.IO.Compression.DeflateStream(new MemoryStream(data), System.IO.Compression.CompressionMode.Decompress))
+            using (var ms = new MemoryStream())
+            {
+                z.CopyTo(ms);
+                return ms.ToArray();
+            }
+        }
+        return data;
+    }
+
+    // --- Textes du jeu (global.ini) ----------------------------------------------------------------
+    static Dictionary<string, string> ReadIni(byte[] data)
+    {
+        var o = new Dictionary<string, string>();
+        if (data == null) return o;
+        string text = new UTF8Encoding(false, false).GetString(data);
+        if (text.Length > 0 && text[0] == '﻿') text = text.Substring(1);
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.EndsWith("\r") ? raw.Substring(0, raw.Length - 1) : raw;
+            int i = line.IndexOf('=');
+            if (i <= 0) continue;
+            string k = line.Substring(0, i);
+            if (k.EndsWith(",P")) k = k.Substring(0, k.Length - 2);
+            o[k] = line.Substring(i + 1);
+        }
+        return o;
+    }
+
+    // --- CryXmlB (XML binaire du moteur) ------------------------------------------------------------
+    class Node { public string Tag; public JsMap Attrs; public int ChildCount, FirstChild; public List<Node> Children = new List<Node>(); }
+
+    static Node ParseCryXml(byte[] b)
+    {
+        if (b.Length < 44 || Encoding.ASCII.GetString(b, 0, 7) != "CryXmlB") throw new InvalidDataException("format inattendu pour defaultProfile.xml");
+        int nodePos = (int)U32(b, 12), nodeCount = (int)U32(b, 16), attrPos = (int)U32(b, 20), childPos = (int)U32(b, 28), strPos = (int)U32(b, 36);
+        var utf8 = new UTF8Encoding(false, false);
+        var cache = new Dictionary<int, string>();
+        Func<uint, string> str = o =>
+        {
+            string s;
+            if (cache.TryGetValue((int)o, out s)) return s;
+            int start = strPos + (int)o, end = Array.IndexOf(b, (byte)0, start);
+            if (end < 0) end = b.Length;
+            s = utf8.GetString(b, start, end - start);
+            cache[(int)o] = s;
+            return s;
+        };
+        var nodes = new Node[nodeCount];
+        for (int i = 0; i < nodeCount; i++)
+        {
+            int o = nodePos + i * 28;
+            var attrs = new JsMap();
+            int ac = U16(b, o + 8), first = (int)U32(b, o + 16);
+            for (int a = 0; a < ac; a++) attrs[str(U32(b, attrPos + (first + a) * 8))] = str(U32(b, attrPos + (first + a) * 8 + 4));
+            nodes[i] = new Node { Tag = str(U32(b, o)), Attrs = attrs, ChildCount = U16(b, o + 10), FirstChild = (int)U32(b, o + 20) };
+        }
+        foreach (var n in nodes)
+            for (int c = 0; c < n.ChildCount; c++) n.Children.Add(nodes[U32(b, childPos + (n.FirstChild + c) * 4)]);
+        return nodes[0];
+    }
+
+    // --- Noms de touches : Star Citizen -> panneau --------------------------------------------------
+    static readonly string[] Mods = { "lalt", "ralt", "lctrl", "rctrl", "lshift", "rshift" };
+    static readonly Dictionary<string, string> Alias = new Dictionary<string, string> {
+        { "np_add", "npplus" }, { "np_subtract", "npminus" }, { "np_multiply", "npmultiply" }, { "np_divide", "npdivide" },
+        { "np_period", "npperiod" }, { "np_enter", "npenter" }, { "print", "printscreen" }, { "pgdown", "pgdn" },
+        { "escape", "esc" }, { "capslock", "capslock" } };
+    static readonly Regex DevicePrefix = new Regex("^(kb|mo)[0-9]+_");
+    static readonly Regex NumPad = new Regex("^np_([0-9])$");
+
+    static string ToPanel(string input)
+    {
+        if (string.IsNullOrEmpty(input)) return null;
+        string s = DevicePrefix.Replace(input.Trim().ToLowerInvariant(), "", 1);
+        if (s.Length == 0) return null;
+        var mods = new List<string>();
+        var rest = new List<string>();
+        foreach (string x in s.Split('+'))
+        {
+            string a;
+            string k = Alias.TryGetValue(x, out a) ? a : NumPad.Replace(x, "np$1");
+            if (Array.IndexOf(Mods, k) >= 0) mods.Add(k); else rest.Add(k);
+        }
+        mods.Sort(string.CompareOrdinal);
+        mods.AddRange(rest);
+        return string.Join("+", mods);
+    }
+
+    // --- Construction -------------------------------------------------------------------------------
+    static string Attr(Node n, string name) { object v; return n.Attrs.TryGetValue(name, out v) ? (string)v : null; }
+
+    static string BuildJson(byte[] profileData, Dictionary<string, string> fr, Dictionary<string, string> en, string build, string channel, JsMap actions)
+    {
+        Node profile = ParseCryXml(profileData);
+        // Libellé français ; à défaut l'anglais, que le menu du jeu affiche alors.
+        Func<string, string> label = k =>
+        {
+            if (k == null || !k.StartsWith("@")) return "";
+            string v;
+            if (fr.TryGetValue(k.Substring(1), out v) && v.Length > 0) return v;
+            if (en.TryGetValue(k.Substring(1), out v) && v.Length > 0) return v;
+            return "";
+        };
+        Func<string, bool> isEnglish = k =>
+        {
+            if (k == null || !k.StartsWith("@")) return false;
+            string v;
+            if (fr.TryGetValue(k.Substring(1), out v) && v.Length > 0) return false;
+            return en.TryGetValue(k.Substring(1), out v) && v.Length > 0;
+        };
+        var modes = new JsMap();
+        foreach (var node in profile.Children)
+        {
+            if (node.Tag == "ActivationModes") foreach (var m in node.Children) modes[Attr(m, "name") ?? "undefined"] = m.Attrs;
+            if (node.Tag != "actionmap") continue;
+            string map = Attr(node, "name") ?? "undefined";
+            foreach (var a in node.Children)
+            {
+                if (a.Tag != "action") continue;
+                var keys = new List<string>();
+                Action<string> add = k => { if (k != null && !keys.Contains(k)) keys.Add(k); };
+                foreach (string dev in new[] { "keyboard", "mouse" })
+                {
+                    add(ToPanel(Attr(a, dev)));
+                    foreach (var c in a.Children)
+                    {
+                        if (c.Tag != dev) continue;
+                        add(ToPanel(Attr(c, "input")));
+                        foreach (var d in c.Children) add(ToPanel(Attr(d, "input")));
+                    }
+                }
+                var act = new JsMap();
+                act["keys"] = keys;
+                act["mode"] = Attr(a, "activationMode") ?? "";
+                string l = label(Attr(a, "UILabel"));
+                act["label"] = l.Length > 0 ? l : label(Attr(a, "UIDescription"));
+                act["group"] = label(Attr(node, "UILabel"));
+                // Sans UILabel, l'action n'apparaît pas dans le menu des touches du jeu, mais elle fonctionne.
+                if (string.IsNullOrEmpty(Attr(a, "UILabel"))) act["hidden"] = true;
+                else if (isEnglish(Attr(a, "UILabel"))) act["en"] = true;
+                actions[map + "/" + (Attr(a, "name") ?? "undefined")] = act;
+            }
+        }
+        var o = new JsMap();
+        o["source"] = "Data.p4k";
+        if (build != null) o["jeu"] = build;
+        o["extrait"] = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        o["activationModes"] = modes;
+        o["actions"] = actions;
+        o["canal"] = channel;
+        var sb = new StringBuilder(1 << 18);
+        WriteJson(sb, o, "");
+        return sb.ToString();
+    }
+
+    // Objet JavaScript : ordre d'insertion, une clé redéfinie garde sa place, les clés entières passent devant.
+    public class JsMap : Dictionary<string, object>
+    {
+        public readonly List<string> Order = new List<string>();
+        public new object this[string k]
+        {
+            get { return base[k]; }
+            set { if (!ContainsKey(k)) Order.Add(k); base[k] = value; }
+        }
+        public new IEnumerable<object> Values { get { foreach (var k in Order) yield return base[k]; } }
+        public List<string> JsOrder()
+        {
+            var ints = new List<string>();
+            var rest = new List<string>();
+            foreach (var k in Order) (IsIndex(k) ? ints : rest).Add(k);
+            ints.Sort((x, y) => uint.Parse(x).CompareTo(uint.Parse(y)));
+            ints.AddRange(rest);
+            return ints;
+        }
+        static bool IsIndex(string k)
+        {
+            if (k.Length == 0 || k.Length > 10 || (k[0] == '0' && k.Length > 1)) return false;
+            foreach (char c in k) if (c < '0' || c > '9') return false;
+            return ulong.Parse(k) < 4294967295UL;
+        }
+    }
+
+    // Même mise en forme que JSON.stringify(valeur, null, 1).
+    static void WriteJson(StringBuilder sb, object v, string indent)
+    {
+        string inner = indent + " ";
+        if (v is string) { WriteString(sb, (string)v); return; }
+        if (v is bool) { sb.Append((bool)v ? "true" : "false"); return; }
+        var list = v as List<string>;
+        if (list != null)
+        {
+            if (list.Count == 0) { sb.Append("[]"); return; }
+            sb.Append("[\n");
+            for (int i = 0; i < list.Count; i++)
+            {
+                sb.Append(inner); WriteString(sb, list[i]);
+                sb.Append(i < list.Count - 1 ? ",\n" : "\n");
+            }
+            sb.Append(indent).Append(']');
+            return;
+        }
+        var map = (JsMap)v;
+        if (map.Count == 0) { sb.Append("{}"); return; }
+        sb.Append("{\n");
+        var keys = map.JsOrder();
+        for (int i = 0; i < keys.Count; i++)
+        {
+            sb.Append(inner); WriteString(sb, keys[i]); sb.Append(": ");
+            WriteJson(sb, map[keys[i]], inner);
+            sb.Append(i < keys.Count - 1 ? ",\n" : "\n");
+        }
+        sb.Append(indent).Append('}');
+    }
+
+    static void WriteString(StringBuilder sb, string s)
+    {
+        sb.Append('"');
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            switch (c)
+            {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                case '\b': sb.Append("\\b"); break;
+                case '\f': sb.Append("\\f"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                default:
+                    bool lone = char.IsSurrogate(c) && !(char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+                        && !(char.IsLowSurrogate(c) && i > 0 && char.IsHighSurrogate(s[i - 1]));
+                    if (c < 0x20 || lone) sb.Append("\\u").Append(((int)c).ToString("x4"));
+                    else sb.Append(c);
+                    break;
+            }
+        }
+        sb.Append('"');
+    }
+}
+
+// --- Décompression zstd (RFC 8878) -----------------------------------------------------------------
+// Écrite ici faute de bibliothèque zstd dans .NET Framework. Décode tout en mémoire, sans dictionnaire.
+sealed class Zstd
+{
+    sealed class Fse { public byte[] Sym; public byte[] Bits; public int[] Base; public int Log; }
+
+    static readonly short[] LLDefault = { 4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 1, 1, 1, 1, 1, -1, -1, -1, -1 };
+    static readonly short[] MLDefault = { 1, 4, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1 };
+    static readonly short[] OFDefault = { 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1 };
+    static readonly int[] LLBase = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536 };
+    static readonly int[] LLBits = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+    static readonly int[] MLBase = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 39, 41, 43, 47, 51, 59, 67, 83, 99, 131, 259, 515, 1027, 2051, 4099, 8195, 16387, 32771, 65539 };
+    static readonly int[] MLBits = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+    static readonly Fse LLTable = Build(LLDefault, 6), MLTable = Build(MLDefault, 6), OFTable = Build(OFDefault, 5);
+
+    static Exception Bad(string what) { return new InvalidDataException("zstd : " + what); }
+
+    static int HighBit(int x) { int n = -1; while (x != 0) { x >>= 1; n++; } return n; }
+
+    static Fse Build(short[] norm, int log)
+    {
+        int size = 1 << log, high = size - 1;
+        var next = new int[norm.Length];
+        var sym = new byte[size];
+        for (int s = 0; s < norm.Length; s++)
+        {
+            if (norm[s] == -1) { sym[high--] = (byte)s; next[s] = 1; }
+            else next[s] = norm[s];
+        }
+        int step = (size >> 1) + (size >> 3) + 3, mask = size - 1, pos = 0;
+        for (int s = 0; s < norm.Length; s++)
+            for (int i = 0; i < norm[s]; i++)
+            {
+                sym[pos] = (byte)s;
+                do pos = (pos + step) & mask; while (pos > high);
+            }
+        if (pos != 0) throw Bad("table FSE invalide");
+        var t = new Fse { Sym = sym, Bits = new byte[size], Base = new int[size], Log = log };
+        for (int u = 0; u < size; u++)
+        {
+            int n = next[sym[u]]++;
+            int bits = log - HighBit(n);
+            t.Bits[u] = (byte)bits;
+            t.Base[u] = (n << bits) - size;
+        }
+        return t;
+    }
+
+    // État du décodage d'une trame.
+    byte[] src;            // données compressées, suivies de 8 octets nuls (lectures 64 bits sans débordement)
+    int ip;
+    byte[] dst;
+    int op;
+    readonly int[] rep = new int[3];
+    byte[] hufSym, hufBits;
+    int hufLog;
+    Fse ll, of, ml;
+    readonly byte[] lit = new byte[(1 << 17) + 64];
+    int litLen;
+
+    // Flux de bits lu à rebours (Huffman, FSE) : rPos = nombre de bits restant à lire.
+    int rStart, rPos;
+
+    static ulong LE64(byte[] b, int i) { return BitConverter.ToUInt64(b, i); }
+
+    void Back(int start, int len)
+    {
+        if (len <= 0) throw Bad("flux vide");
+        int last = src[start + len - 1];
+        if (last == 0) throw Bad("flux sans marqueur de fin");
+        rStart = start;
+        rPos = (len - 1) * 8 + HighBit(last);
+    }
+
+    uint Peek(int n)
+    {
+        int s = rPos - n;
+        ulong v;
+        if (s >= 0) v = LE64(src, rStart + (s >> 3)) >> (s & 7);
+        else v = rPos <= 0 ? 0 : LE64(src, rStart) << -s;
+        return (uint)(v & ((1UL << n) - 1));
+    }
+
+    uint Read(int n) { uint v = Peek(n); rPos -= n; return v; }
+
+    uint PeekF(int bp, int n) { return (uint)((LE64(src, ip + (bp >> 3)) >> (bp & 7)) & ((1UL << n) - 1)); }
+
+    // Probabilités normalisées d'une table FSE (lues dans l'ordre normal des bits).
+    short[] ReadCounts(int maxSym, int maxLog, out int log)
+    {
+        var norm = new short[maxSym + 1];
+        int bp = 0;
+        log = (int)PeekF(bp, 4) + 5; bp += 4;
+        if (log > maxLog) throw Bad("precision FSE trop grande");
+        int remaining = (1 << log) + 1, threshold = 1 << log, bits = log + 1, s = 0;
+        bool prev0 = false;
+        while (remaining > 1 && s <= maxSym)
+        {
+            if (prev0)
+            {
+                int n0 = s;
+                while (true) { int r = (int)PeekF(bp, 2); bp += 2; n0 += r; if (r != 3) break; }
+                if (n0 > maxSym) throw Bad("symbole FSE hors limites");
+                while (s < n0) norm[s++] = 0;
+            }
+            int max = (2 * threshold - 1) - remaining, count;
+            int low = (int)PeekF(bp, bits - 1);
+            if (low < max) { count = low; bp += bits - 1; }
+            else
+            {
+                count = (int)PeekF(bp, bits);
+                if (count >= threshold) count -= max;
+                bp += bits;
+            }
+            count--;
+            remaining -= count < 0 ? -count : count;
+            norm[s++] = (short)count;
+            prev0 = count == 0;
+            while (remaining < threshold) { bits--; threshold >>= 1; }
+        }
+        if (remaining != 1) throw Bad("probabilites FSE invalides");
+        ip += (bp + 7) >> 3;
+        return norm;
+    }
+
+    void ReadHuffman()
+    {
+        int header = src[ip++];
+        var w = new byte[257];
+        int nw = 0;
+        if (header >= 128)
+        {
+            nw = header - 127;
+            for (int i = 0; i < nw; i++) { int b = src[ip + (i >> 1)]; w[i] = (byte)((i & 1) == 0 ? b >> 4 : b & 15); }
+            ip += (nw + 1) >> 1;
+        }
+        else
+        {
+            int end = ip + header, log;
+            var t = Build(ReadCounts(255, 6, out log), log);
+            Back(ip, end - ip);
+            int s1 = (int)Read(log), s2 = (int)Read(log);
+            while (true)
+            {
+                if (nw > 253) throw Bad("trop de poids Huffman");
+                w[nw++] = t.Sym[s1]; s1 = t.Base[s1] + (int)Read(t.Bits[s1]);
+                if (rPos < 0) { w[nw++] = t.Sym[s2]; break; }
+                w[nw++] = t.Sym[s2]; s2 = t.Base[s2] + (int)Read(t.Bits[s2]);
+                if (rPos < 0) { w[nw++] = t.Sym[s1]; break; }
+            }
+            ip = end;
+        }
+        int sum = 0;
+        for (int i = 0; i < nw; i++) if (w[i] > 0) sum += 1 << (w[i] - 1);
+        if (sum == 0) throw Bad("poids Huffman nuls");
+        int maxBits = HighBit(sum) + 1, rest = (1 << maxBits) - sum;
+        if (maxBits > 11 || (rest & (rest - 1)) != 0) throw Bad("arbre Huffman invalide");
+        w[nw++] = (byte)(HighBit(rest) + 1);
+        var start = new int[maxBits + 2];
+        var rank = new int[maxBits + 2];
+        for (int i = 0; i < nw; i++) rank[w[i]]++;
+        for (int k = 1, next = 0; k <= maxBits; k++) { start[k] = next; next += rank[k] << (k - 1); }
+        hufLog = maxBits;
+        hufSym = new byte[1 << maxBits];
+        hufBits = new byte[1 << maxBits];
+        for (int s = 0; s < nw; s++)
+        {
+            int k = w[s];
+            if (k == 0) continue;
+            int len = 1 << (k - 1), at = start[k];
+            for (int j = 0; j < len; j++) { hufSym[at + j] = (byte)s; hufBits[at + j] = (byte)(maxBits + 1 - k); }
+            start[k] += len;
+        }
+    }
+
+    void HuffmanStream(int start, int len, int at, int count)
+    {
+        Back(start, len);
+        int log = hufLog;
+        byte[] sym = hufSym, bits = hufBits;
+        for (int i = 0; i < count; i++)
+        {
+            int v = (int)Peek(log);
+            lit[at + i] = sym[v];
+            rPos -= bits[v];
+        }
+        if (rPos != 0) throw Bad("flux Huffman mal termine");
+    }
+
+    void Literals()
+    {
+        int b0 = src[ip], type = b0 & 3, sf = (b0 >> 2) & 3;
+        if (type < 2)
+        {
+            int size;
+            if ((sf & 1) == 0) { size = b0 >> 3; ip += 1; }
+            else if (sf == 1) { size = (b0 >> 4) + (src[ip + 1] << 4); ip += 2; }
+            else { size = (b0 >> 4) + (src[ip + 1] << 4) + (src[ip + 2] << 12); ip += 3; }
+            if (size > 1 << 17) throw Bad("litteraux trop longs");
+            if (type == 0) { Buffer.BlockCopy(src, ip, lit, 0, size); ip += size; }
+            else { byte v = src[ip++]; for (int i = 0; i < size; i++) lit[i] = v; }
+            litLen = size;
+            return;
+        }
+        long h = 0;
+        int hlen = sf < 2 ? 3 : sf + 2;
+        for (int i = 0; i < hlen; i++) h |= (long)src[ip + i] << (8 * i);
+        ip += hlen;
+        int bits = sf < 2 ? 10 : sf == 2 ? 14 : 18;
+        int regen = (int)((h >> 4) & ((1 << bits) - 1)), comp = (int)((h >> (4 + bits)) & ((1 << bits) - 1));
+        if (regen > 1 << 17) throw Bad("litteraux trop longs");
+        int end = ip + comp;
+        if (type == 2) ReadHuffman();
+        else if (hufSym == null) throw Bad("table Huffman absente");
+        if (sf == 0) HuffmanStream(ip, end - ip, 0, regen);
+        else
+        {
+            int s1 = src[ip] | src[ip + 1] << 8, s2 = src[ip + 2] | src[ip + 3] << 8, s3 = src[ip + 4] | src[ip + 5] << 8;
+            int p = ip + 6, s4 = end - p - s1 - s2 - s3, q = (regen + 3) / 4;
+            if (s4 <= 0) throw Bad("flux Huffman invalides");
+            HuffmanStream(p, s1, 0, q); p += s1;
+            HuffmanStream(p, s2, q, q); p += s2;
+            HuffmanStream(p, s3, 2 * q, q); p += s3;
+            HuffmanStream(p, s4, 3 * q, regen - 3 * q);
+        }
+        ip = end;
+        litLen = regen;
+    }
+
+    Fse Table(int mode, int maxSym, int maxLog, Fse predefined, Fse previous)
+    {
+        if (mode == 0) return predefined;
+        if (mode == 1)
+        {
+            byte s = src[ip++];
+            return new Fse { Sym = new[] { s }, Bits = new byte[1], Base = new int[1], Log = 0 };
+        }
+        if (mode == 2) { int log; var norm = ReadCounts(maxSym, maxLog, out log); return Build(norm, log); }
+        if (previous == null) throw Bad("table a reprendre absente");
+        return previous;
+    }
+
+    void Room(int n)
+    {
+        if (op + n <= dst.Length) return;
+        var bigger = new byte[Math.Max(dst.Length * 2, op + n)];
+        Buffer.BlockCopy(dst, 0, bigger, 0, op);
+        dst = bigger;
+    }
+
+    void Sequences(int end)
+    {
+        int b0 = src[ip++], count;
+        if (b0 < 128) count = b0;
+        else if (b0 < 255) count = ((b0 - 128) << 8) + src[ip++];
+        else { count = src[ip] + (src[ip + 1] << 8) + 0x7F00; ip += 2; }
+        int litPos = 0;
+        if (count > 0)
+        {
+            int modes = src[ip++];
+            ll = Table(modes >> 6, 35, 9, LLTable, ll);
+            of = Table((modes >> 4) & 3, 31, 8, OFTable, of);
+            ml = Table((modes >> 2) & 3, 52, 9, MLTable, ml);
+            Back(ip, end - ip);
+            int ls = (int)Read(ll.Log), os = (int)Read(of.Log), ms = (int)Read(ml.Log);
+            for (int i = 0; i < count; i++)
+            {
+                int oc = of.Sym[os], mc = ml.Sym[ms], lc = ll.Sym[ls];
+                if (oc > 31 || mc > 52 || lc > 35) throw Bad("code de sequence invalide");
+                long ofv = (1L << oc) + Read(oc);
+                int mlen = MLBase[mc] + (int)Read(MLBits[mc]);
+                int llen = LLBase[lc] + (int)Read(LLBits[lc]);
+                int offset;
+                if (ofv > 3)
+                {
+                    offset = (int)(ofv - 3);
+                    rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = offset;
+                }
+                else
+                {
+                    int idx = (int)ofv - 1 + (llen == 0 ? 1 : 0);
+                    if (idx == 0) offset = rep[0];
+                    else
+                    {
+                        offset = idx == 3 ? rep[0] - 1 : rep[idx];
+                        if (idx != 1) rep[2] = rep[1];
+                        rep[1] = rep[0]; rep[0] = offset;
+                    }
+                }
+                if (i < count - 1)
+                {
+                    ls = ll.Base[ls] + (int)Read(ll.Bits[ls]);
+                    ms = ml.Base[ms] + (int)Read(ml.Bits[ms]);
+                    os = of.Base[os] + (int)Read(of.Bits[os]);
+                }
+                if (litPos + llen > litLen) throw Bad("litteraux epuises");
+                Room(llen + mlen);
+                Buffer.BlockCopy(lit, litPos, dst, op, llen);
+                op += llen; litPos += llen;
+                if (offset <= 0 || offset > op) throw Bad("distance invalide");
+                int from = op - offset;
+                if (offset >= mlen) { Buffer.BlockCopy(dst, from, dst, op, mlen); op += mlen; }
+                else for (int k = 0; k < mlen; k++) dst[op++] = dst[from++];
+            }
+            if (rPos != 0) throw Bad("flux de sequences mal termine");
+        }
+        int left = litLen - litPos;
+        Room(left);
+        Buffer.BlockCopy(lit, litPos, dst, op, left);
+        op += left;
+    }
+
+    public static byte[] Decompress(byte[] data, int sizeHint)
+    {
+        var z = new Zstd();
+        z.src = new byte[data.Length + 8];
+        Buffer.BlockCopy(data, 0, z.src, 0, data.Length);
+        z.dst = new byte[Math.Max(sizeHint, 1024)];
+        z.Run(data.Length);
+        if (z.op == z.dst.Length) return z.dst;
+        var o = new byte[z.op];
+        Buffer.BlockCopy(z.dst, 0, o, 0, z.op);
+        return o;
+    }
+
+    void Run(int len)
+    {
+        while (ip + 4 <= len)
+        {
+            uint magic = BitConverter.ToUInt32(src, ip);
+            if ((magic & 0xFFFFFFF0) == 0x184D2A50) { ip += 8 + (int)BitConverter.ToUInt32(src, ip + 4); continue; }
+            if (magic != 0xFD2FB528) throw Bad("trame inconnue");
+            ip += 4;
+            int fhd = src[ip++];
+            int fcsFlag = fhd >> 6, did = fhd & 3;
+            bool single = (fhd & 0x20) != 0, checksum = (fhd & 4) != 0;
+            if ((fhd & 8) != 0) throw Bad("en-tete invalide");
+            if (!single) ip++;
+            if (did != 0) throw Bad("dictionnaire non pris en charge");
+            int fcsSize = fcsFlag == 0 ? (single ? 1 : 0) : 1 << fcsFlag;
+            long fcs = 0;
+            for (int i = 0; i < fcsSize; i++) fcs |= (long)src[ip + i] << (8 * i);
+            if (fcsSize == 2) fcs += 256;
+            ip += fcsSize;
+            if (fcsSize > 0 && fcs < int.MaxValue) Room((int)fcs);
+            rep[0] = 1; rep[1] = 4; rep[2] = 8;
+            hufSym = null; ll = of = ml = null;
+            while (true)
+            {
+                if (ip + 3 > len) throw Bad("bloc tronque");
+                int bh = src[ip] | src[ip + 1] << 8 | src[ip + 2] << 16;
+                ip += 3;
+                bool last = (bh & 1) != 0;
+                int type = (bh >> 1) & 3, size = bh >> 3;
+                if (type == 0)
+                {
+                    if (ip + size > len) throw Bad("bloc tronque");
+                    Room(size); Buffer.BlockCopy(src, ip, dst, op, size); op += size; ip += size;
+                }
+                else if (type == 1)
+                {
+                    Room(size); byte v = src[ip++];
+                    for (int i = 0; i < size; i++) dst[op++] = v;
+                }
+                else if (type == 2)
+                {
+                    int end = ip + size;
+                    if (end > len) throw Bad("bloc tronque");
+                    Literals();
+                    Sequences(end);
+                    ip = end;
+                }
+                else throw Bad("type de bloc reserve");
+                if (last) break;
+            }
+            if (checksum) ip += 4;
         }
     }
 }
