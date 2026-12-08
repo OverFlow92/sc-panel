@@ -31,6 +31,11 @@ public static class ScPanel
 
     [DllImport("user32.dll", SetLastError = true)]
     static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+    [DllImport("user32.dll")] static extern short VkKeyScanExW(char ch, IntPtr hkl);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyExW(uint code, uint mapType, IntPtr hkl);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr pid);
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
 
     const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     const uint KEYEVENTF_EXTENDEDKEY = 0x1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_SCANCODE = 0x8;
@@ -79,6 +84,92 @@ public static class ScPanel
             t[kv[0]] = Convert.ToInt32(kv[1], 16);
         }
         return t;
+    }
+
+    // Texte tapé caractère par caractère en Unicode : indépendant de la disposition du clavier (AZERTY, QWERTY).
+    static void SendText(string text)
+    {
+        if (DryRun) { Log("  texte \"" + text + "\""); return; }
+        foreach (char c in text)
+        {
+            var inp = new INPUT[2];
+            for (int i = 0; i < 2; i++)
+            {
+                inp[i].type = INPUT_KEYBOARD;
+                inp[i].u.ki.wScan = c;
+                inp[i].u.ki.dwFlags = 0x0004 | (i == 1 ? KEYEVENTF_KEYUP : 0u); // KEYEVENTF_UNICODE
+            }
+            if (SendInput(2, inp, Marshal.SizeOf(typeof(INPUT))) == 0) { Log("ECHEC SendInput sur le texte"); return; }
+            Thread.Sleep(8);
+        }
+    }
+
+    // Texte tapé en vraies touches, comme au clavier : chaque caractère est traduit en touche (et Maj / Alt Gr)
+    // selon la disposition du clavier de la fenêtre au premier plan (AZERTY, QWERTY...). Le chat du jeu
+    // n'accepte que des touches ; un caractère introuvable sur le clavier part en Unicode.
+    static void SendRawKey(uint scan, bool down)
+    {
+        var inp = new INPUT[1];
+        inp[0].type = INPUT_KEYBOARD;
+        inp[0].u.ki.wScan = (ushort)(scan & 0xFF);
+        inp[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | (scan > 0xFF ? KEYEVENTF_EXTENDEDKEY : 0u) | (down ? 0u : KEYEVENTF_KEYUP);
+        SendInput(1, inp, Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    static void TypeWithKeys(string text)
+    {
+        if (DryRun) { Log("  frappe \"" + text + "\""); return; }
+        IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero));
+        foreach (char c in text)
+        {
+            short vks = VkKeyScanExW(c, hkl);
+            uint scan = vks == -1 ? 0 : MapVirtualKeyExW((uint)(vks & 0xFF), 0, hkl);
+            if (vks == -1 || scan == 0) { SendText(c.ToString()); continue; }
+            int state = (vks >> 8) & 0xFF;
+            bool altGr = (state & 6) == 6, shift = (state & 1) != 0;
+            if (altGr) { SendRawKey(0x1D, true); SendRawKey(0x138, true); }   // Ctrl gauche + Alt droite = Alt Gr
+            if (shift) SendRawKey(0x2A, true);
+            SendRawKey(scan, true); Thread.Sleep(12); SendRawKey(scan, false);
+            if (shift) SendRawKey(0x2A, false);
+            if (altGr) { SendRawKey(0x138, false); SendRawKey(0x1D, false); }
+            Thread.Sleep(14);
+        }
+    }
+
+    // Console du jeu : touche ² (position de ` en QWERTY), commande, Entrée, puis on la referme.
+    static void RunConsole(string command)
+    {
+        var grave = new[] { "grave" };
+        var enter = new[] { "enter" };
+        Down("grave", grave, 0); Thread.Sleep(40); Up("grave", grave, 0);
+        Thread.Sleep(350);
+        SendText(command);
+        Thread.Sleep(120);
+        Down("enter", enter, 0); Thread.Sleep(40); Up("enter", enter, 0);
+        Thread.Sleep(300);
+        Down("grave", grave, 0); Thread.Sleep(40); Up("grave", grave, 0);
+    }
+
+    // Message rapide : Entrée ouvre la saisie du chat, le texte est tapé en Unicode, Entrée l'envoie.
+    static void RunChat(string message)
+    {
+        var enter = new[] { "enter" };
+        Down("enter", enter, 0); Thread.Sleep(40); Up("enter", enter, 0);
+        Thread.Sleep(400);
+        TypeWithKeys(message);
+        Thread.Sleep(100);
+        Down("enter", enter, 0); Thread.Sleep(40); Up("enter", enter, 0);
+    }
+
+    // Crans de molette (120 = un cran, positif vers le haut). Sert aux curseurs « molette » du panneau.
+    static void SendWheel(int notches)
+    {
+        if (DryRun) { Log("  molette " + (notches > 0 ? "+" : "") + notches); return; }
+        var inp = new INPUT[1];
+        inp[0].type = INPUT_MOUSE;
+        inp[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
+        inp[0].u.mi.mouseData = unchecked((uint)(notches * 120));
+        if (SendInput(1, inp, Marshal.SizeOf(typeof(INPUT))) == 0) Log("ECHEC SendInput sur la molette");
     }
 
     static void SendKey(string name, bool down)
@@ -672,6 +763,7 @@ public static class ScPanel
             // Raccourcis par défaut du jeu (lus dans Data.p4k, voir GameShortcuts) et réglages perso du joueur, relus à chaque demande.
             else if (path == "/raccourcis-jeu.json") SendOptional(s, ShortcutsFile(), "application/json; charset=utf-8");
             else if (path == "/actionmaps.xml") SendOptional(s, UserActionMaps(), "application/xml; charset=utf-8");
+            else if (path == "/profil-sc-panel.xml") SendOptional(s, ProfileFile(), "application/xml; charset=utf-8");
             // Pages et boutons propres à cette installation, conservés lors des mises à jour.
             else if (path == "/perso-layout.json") SendOptional(s, Path.Combine(Root, "perso", "layout.json"), "application/json; charset=utf-8");
             else if (path == "/version.txt") SendOptional(s, Path.Combine(Root, "version.txt"), "text/plain; charset=utf-8");
@@ -690,11 +782,71 @@ public static class ScPanel
         if (path == "/api/release") { ReleaseAll("demande de la tablette"); Reply(s, 200, "ok"); return; }
         if (path == "/api/binds/write") { WriteBinds(s, q, body); return; }
         if (path == "/api/binds/restore") { RestoreBinds(s); return; }
+        if (path == "/api/binds/live-copy") { LiveCopy(s); return; }
+        if (path == "/api/binds/loaded") { ProfileLoads(s, q); return; }
         if (path != "/api/key") { Reply(s, 404, "introuvable"); return; }
 
         string action, combo, error;
         q.TryGetValue("a", out action);
         q.TryGetValue("k", out combo);
+        if (action == "console")
+        {
+            // Seules les commandes de chargement de profil sont acceptées : pp_rebindkeys <nom de profil>.
+            string cmd;
+            q.TryGetValue("s", out cmd);
+            cmd = (cmd ?? "").Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(cmd, @"^pp_rebindkeys [A-Za-z0-9_\-]{1,40}$"))
+            { Reply(s, 400, "commande refusee"); return; }
+            var ct = new Thread(() => RunConsole(cmd));
+            ct.IsBackground = true;
+            ct.Start();
+            Reply(s, 200, "ok");
+            return;
+        }
+        if (action == "chat")
+        {
+            // 1 à 120 caractères, sans caractère de contrôle : rien d'autre qu'un message ne peut partir.
+            string msg;
+            q.TryGetValue("s", out msg);
+            msg = (msg ?? "").Trim();
+            bool ok = msg.Length > 0 && msg.Length <= 120;
+            foreach (char c in msg) if (char.IsControl(c)) ok = false;
+            if (!ok) { Reply(s, 400, "message refuse (1 a 120 caracteres)"); return; }
+            Log("message rapide : " + msg);
+            var mt = new Thread(() => RunChat(msg));
+            mt.IsBackground = true;
+            mt.Start();
+            Reply(s, 200, "ok");
+            return;
+        }
+        if (action == "wheel")
+        {
+            // n crans de molette (-10..10), avec des touches tenues facultatives (ex. lalt).
+            string nText;
+            int n = 1;
+            if (q.TryGetValue("n", out nText)) int.TryParse(nText, out n);
+            n = Math.Max(-10, Math.Min(10, n));
+            string[] mods = null;
+            if (!string.IsNullOrEmpty(combo))
+            {
+                mods = ParseCombo(combo, out error);
+                if (mods == null) { Reply(s, 400, error); return; }
+            }
+            if (n != 0)
+            {
+                string held = mods == null ? null : string.Join("+", mods);
+                var wt = new Thread(() =>
+                {
+                    if (mods != null) Down(held, mods);
+                    SendWheel(n);
+                    if (mods != null) Up(held, mods);
+                });
+                wt.IsBackground = true;
+                wt.Start();
+            }
+            Reply(s, 200, "ok");
+            return;
+        }
         var keys = ParseCombo(combo ?? "", out error);
         if (keys == null) { Reply(s, 400, error); return; }
         combo = string.Join("+", keys);
@@ -837,10 +989,10 @@ public static class ScPanel
 
     // --- Ecriture des raccourcis dans le jeu -----------------------------------
     // Le panneau fusionne lui-même ses touches dans actionmaps.xml et envoie le fichier complet.
-    // Ici : jeu fermé obligatoire (il réécrit ce fichier en quittant), fichier inchangé depuis
-    // l'aperçu, sauvegarde datée dans perso\sauvegardes, puis écriture.
+    // Jeu fermé : sauvegarde datée, puis écriture d'actionmaps.xml. Dans tous les cas : profil SC-Panel.xml.
 
-    static string BackupDir() { return Path.Combine(Root, "perso", "sauvegardes"); }
+    // Simulation : sauvegardes à part, pour qu'un « Restaurer » en vrai ne remette jamais une copie de test.
+    static string BackupDir() { return Path.Combine(Root, "perso", DryRun ? "sauvegardes-simulation" : "sauvegardes"); }
 
     static bool GameRunning()
     {
@@ -848,39 +1000,149 @@ public static class ScPanel
         catch { return false; }
     }
 
+    // Profil de contrôle importable (controls\mappings\SC-Panel.xml) : depuis le PTU 5.0, le jeu peut ignorer
+    // actionmaps.xml et remettre ses anciennes touches. Le profil se charge jeu lancé, par la console :
+    // pp_rebindkeys SC-Panel (voie officielle, comme les profils SCK3). Simulation : copie dans perso.
+    static string ProfileFile() { return ProfileFile("SC-Panel"); }
+    static string ProfileFile(string name)
+    {
+        if (LogPath == null) return null;
+        if (DryRun) return Path.Combine(Root, "perso", name + "-simulation.xml");
+        return Path.Combine(Path.GetDirectoryName(LogPath), "user", "client", "0", "controls", "mappings", name + ".xml");
+    }
+
+    // Depuis la 5.0 (vérifié sur le PTU le 8 déc. 2026), le jeu n'applique plus actionmaps.xml au démarrage :
+    // il recharge ses touches ailleurs et écrase le fichier. On n'y écrit donc plus, seul le profil compte.
+    static bool ProfileOnly()
+    {
+        string v;
+        lock (StateGate) { v = GameVersion; }
+        int major;
+        return v != null && int.TryParse(v.Split('.')[0], out major) && major >= 5;
+    }
+
+    // Fichier de touches du LIVE (lu seulement, jamais modifié), pour en faire un profil chargeable ailleurs.
+    static string LiveActionMaps()
+    {
+        if (LogPath == null) return null;
+        string channelDir = Path.GetDirectoryName(LogPath);
+        return Path.Combine(Path.GetDirectoryName(channelDir), "LIVE", "user", "client", "0", "Profiles", "default", "actionmaps.xml");
+    }
+
+    static void LiveCopy(Stream s)
+    {
+        string src = LiveActionMaps();
+        if (src == null || !File.Exists(src)) { Reply(s, 404, "actionmaps.xml du LIVE introuvable"); return; }
+        try
+        {
+            string text = File.ReadAllText(src, Encoding.UTF8);
+            if (text.IndexOf("<ActionMaps", StringComparison.Ordinal) < 0) { Reply(s, 400, "actionmaps.xml du LIVE illisible"); return; }
+            string dst = ProfileFile("SC-Panel-LIVE");
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.WriteAllBytes(dst, new UTF8Encoding(false).GetBytes(ToProfile(text, "SC-Panel-LIVE", "Copie des touches du LIVE (SC Panel)")));
+            int count = System.Text.RegularExpressions.Regex.Matches(text, "<rebind ").Count;
+            string channel;
+            lock (StateGate) { channel = Channel; }
+            Log("copie des touches du LIVE : profil SC-Panel-LIVE (" + count + " assignations) pour " + (channel ?? "?"));
+            Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(
+                "{\"ok\":true,\"profil\":" + Json(dst) + ",\"assignations\":" + count + ",\"canal\":" + Json(channel)
+                + ",\"source\":" + Json(src) + ",\"simulation\":" + (DryRun ? "true" : "false") + "}"));
+        }
+        catch (Exception e) { Reply(s, 500, "copie impossible : " + e.Message); }
+    }
+
+    // Nombre de chargements d'un profil vus dans le Game.log (« .../Mappings/<nom>.xml loaded »), pour confirmer.
+    static void ProfileLoads(Stream s, Dictionary<string, string> q)
+    {
+        string name;
+        q.TryGetValue("nom", out name);
+        if (name == null || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Za-z0-9_\-]{1,40}$")) { Reply(s, 400, "nom invalide"); return; }
+        int n = 0;
+        try
+        {
+            if (LogPath != null)
+                using (var f = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(f))
+                {
+                    string needle = "/" + name + ".xml loaded", line;
+                    while ((line = r.ReadLine()) != null) if (line.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) n++;
+                }
+        }
+        catch { }
+        Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"chargements\":" + n + "}"));
+    }
+
+    // actionmaps.xml (<ActionMaps><ActionProfiles ...>…</ActionProfiles></ActionMaps>) -> format profil.
+    static string ToProfile(string text) { return ToProfile(text, "SC-Panel", "Touches de SC Panel et reglages du joueur"); }
+    static string ToProfile(string text, string name, string description)
+    {
+        string inner;
+        int p = text.IndexOf("<ActionProfiles", StringComparison.Ordinal);
+        int e = text.LastIndexOf("</ActionProfiles>", StringComparison.Ordinal);
+        if (p >= 0 && e > p) { int g = text.IndexOf('>', p); inner = text.Substring(g + 1, e - g - 1); }
+        else
+        {
+            int a = text.IndexOf('>', text.IndexOf("<ActionMaps", StringComparison.Ordinal));
+            inner = text.Substring(a + 1, text.LastIndexOf("</ActionMaps>", StringComparison.Ordinal) - a - 1);
+        }
+        return "<ActionMaps version=\"1\" optionsVersion=\"2\" rebindVersion=\"2\" profileName=\"" + name + "\">\n"
+            + " <CustomisationUIHeader label=\"" + name + "\" description=\"" + description + "\" image=\"\">\n"
+            + "  <devices>\n   <keyboard instance=\"1\"/>\n   <mouse instance=\"1\"/>\n  </devices>\n </CustomisationUIHeader>\n"
+            + inner.Trim('\r', '\n') + "\n</ActionMaps>\n";
+    }
+
     static void WriteBinds(Stream s, Dictionary<string, string> q, byte[] body)
     {
         string file = UserActionMaps();
         if (file == null) { Reply(s, 404, "Game.log introuvable : dossier du jeu inconnu"); return; }
-        if (GameRunning()) { Reply(s, 409, "Star Citizen est lance : ferme le jeu, puis recommence (il reecrit ce fichier en quittant)"); return; }
         string text = Encoding.UTF8.GetString(body ?? new byte[0]);
         if (text.IndexOf("<ActionMaps", StringComparison.Ordinal) < 0 || text.IndexOf("</ActionMaps>", StringComparison.Ordinal) < 0)
         { Reply(s, 400, "contenu invalide"); return; }
+        // Jeu lancé : il réécrirait actionmaps.xml en quittant, on n'écrit donc que le profil, à charger en jeu.
+        bool running = GameRunning();
+        bool profileOnly = ProfileOnly();
         try
         {
             string backup = null;
-            if (File.Exists(file))
+            if (!running && !profileOnly)
             {
-                // Le fichier a changé depuis l'aperçu (jeu relancé entre-temps...) : on ne l'écrase pas.
-                string size;
-                long expected;
-                if (q.TryGetValue("taille", out size) && long.TryParse(size, out expected) && new FileInfo(file).Length != expected)
-                { Reply(s, 409, "actionmaps.xml a change depuis l'apercu : recharge la page et recommence"); return; }
-                Directory.CreateDirectory(BackupDir());
-                backup = Path.Combine(BackupDir(), "actionmaps-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
-                File.Copy(file, backup, true);
-                var old = new DirectoryInfo(BackupDir()).GetFiles("actionmaps-*.xml");
-                Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
-                for (int i = 20; i < old.Length; i++) old[i].Delete();
+                if (File.Exists(file))
+                {
+                    // Le fichier a changé depuis l'aperçu (jeu relancé entre-temps...) : on ne l'écrase pas.
+                    string size;
+                    long expected;
+                    if (q.TryGetValue("taille", out size) && long.TryParse(size, out expected) && new FileInfo(file).Length != expected)
+                    { Reply(s, 409, "actionmaps.xml a change depuis l'apercu : recharge la page et recommence"); return; }
+                    Directory.CreateDirectory(BackupDir());
+                    backup = Path.Combine(BackupDir(), "actionmaps-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
+                    File.Copy(file, backup, true);
+                    var old = new DirectoryInfo(BackupDir()).GetFiles("actionmaps-*.xml");
+                    Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
+                    for (int i = 20; i < old.Length; i++) old[i].Delete();
+                }
+                else Directory.CreateDirectory(Path.GetDirectoryName(file));
+                string tmp = file + ".sc-panel.tmp";
+                File.WriteAllBytes(tmp, new UTF8Encoding(false).GetBytes(text));
+                if (File.Exists(file)) File.Delete(file);
+                File.Move(tmp, file);
             }
-            else Directory.CreateDirectory(Path.GetDirectoryName(file));
-            string tmp = file + ".sc-panel.tmp";
-            File.WriteAllBytes(tmp, new UTF8Encoding(false).GetBytes(text));
-            if (File.Exists(file)) File.Delete(file);
-            File.Move(tmp, file);
-            Log("raccourcis ecrits dans actionmaps.xml" + (backup != null ? " (sauvegarde " + Path.GetFileName(backup) + ")" : ""));
+            string profile = ProfileFile(), profileError = null;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(profile));
+                File.WriteAllBytes(profile, new UTF8Encoding(false).GetBytes(ToProfile(text)));
+            }
+            catch (Exception pe) { profileError = pe.Message; profile = null; }
+            string channel, gameVersion;
+            lock (StateGate) { channel = Channel; gameVersion = GameVersion; }
+            Log((running ? "jeu lance : profil SC-Panel ecrit " : profileOnly ? "version 5 : profil SC-Panel ecrit (actionmaps.xml ignore par le jeu) " : "raccourcis ecrits dans actionmaps.xml et le profil SC-Panel ") + (channel ?? "")
+                + (DryRun ? " (copie de simulation)" : "") + (backup != null ? " (sauvegarde " + Path.GetFileName(backup) + ")" : ""));
+            // Canal et fichiers visés, pour que le panneau dise où il a écrit (LIVE ou PTU...) et quoi faire en jeu.
             Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(
-                "{\"ok\":true,\"sauvegarde\":" + Json(backup != null ? Path.GetFileName(backup) : null) + "}"));
+                "{\"ok\":true,\"sauvegarde\":" + Json(backup != null ? Path.GetFileName(backup) : null)
+                + ",\"canal\":" + Json(channel) + ",\"version\":" + Json(gameVersion)
+                + ",\"fichier\":" + Json(running || profileOnly ? null : file) + ",\"profilSeulement\":" + (profileOnly ? "true" : "false") + ",\"profil\":" + Json(profile) + ",\"erreurProfil\":" + Json(profileError)
+                + ",\"jeuLance\":" + (running ? "true" : "false") + ",\"simulation\":" + (DryRun ? "true" : "false") + "}"));
         }
         catch (Exception e) { Reply(s, 500, "ecriture impossible : " + e.Message); }
     }

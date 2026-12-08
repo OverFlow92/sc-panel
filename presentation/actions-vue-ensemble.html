@@ -1,0 +1,334 @@
+<title>Actions de Star Citizen</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout : une colonne de lecture, du chiffre global vers le détail (familles, puis catégories du menu du jeu). */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --line: #d8dee8;
+  --fg: #141a24;
+  --muted: #5b6577;
+  --kb: #0b84a5;      /* touche clavier */
+  --ms: #d98a14;      /* souris / axe uniquement */
+  --free: #c9d0db;    /* aucune touche */
+  --use: #c2337a;     /* utilisé par SC Panel */
+  --font-display: "Chakra Petch", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1219; --panel: #151c26; --line: #263142; --fg: #e6ebf2; --muted: #93a0b4;
+  --kb: #3cc0e0; --ms: #f0a63a; --free: #334052; --use: #ec5fa5; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0d1219; --panel: #151c26; --line: #263142; --fg: #e6ebf2; --muted: #93a0b4;
+  --kb: #3cc0e0; --ms: #f0a63a; --free: #334052; --use: #ec5fa5; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 56px;
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 700; }
+h2 { font-size: 20px; font-weight: 600; }
+.eyebrow { font: 500 12px var(--font-data); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lead { color: var(--muted); max-width: 65ch; margin: 6px 0 0; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; display: grid; gap: 16px; min-width: 0; }
+.num { font-variant-numeric: tabular-nums; font-family: var(--font-data); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.kb { background: var(--kb); } .sw.ms { background: var(--ms); } .sw.free { background: var(--free); }
+.sw.use { background: transparent; border: 2px solid var(--use); }
+
+/* Entonnoir */
+.funnel { display: grid; gap: 10px; }
+.step { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; }
+.step .lbl { display: grid; }
+.step .lbl b { font: 700 28px var(--font-display); font-variant-numeric: tabular-nums; line-height: 1; }
+.step .lbl small { color: var(--muted); font-size: 13px; }
+.track { height: 34px; border-radius: 6px; background: transparent; position: relative; display: flex; overflow: hidden; }
+.track > i { display: block; height: 100%; }
+.track .kb { background: var(--kb); } .track .ms { background: var(--ms); } .track .free { background: var(--free); }
+.track .use { background: var(--use); }
+.track .ghost { background: repeating-linear-gradient(135deg, var(--free) 0 6px, transparent 6px 12px); opacity: .55; }
+.note { font-size: 13px; color: var(--muted); }
+
+/* Chiffres clés */
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.key { border-left: 3px solid var(--line); padding: 4px 0 4px 12px; }
+.key b { display: block; font: 700 24px var(--font-display); font-variant-numeric: tabular-nums; }
+.key span { font-size: 13px; color: var(--muted); }
+.key.kb { border-color: var(--kb); } .key.ms { border-color: var(--ms); } .key.free { border-color: var(--free); } .key.use { border-color: var(--use); }
+
+/* Familles */
+.fam { display: grid; gap: 14px; }
+.frow { display: grid; grid-template-columns: 170px 1fr 92px; gap: 12px; align-items: center; }
+.frow .name { font-weight: 600; }
+.frow .name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.bar { position: relative; height: 22px; display: flex; border-radius: 4px; overflow: hidden; background: var(--free); }
+.bar > i { display: block; height: 100%; }
+.bar .kb { background: var(--kb); } .bar .ms { background: var(--ms); }
+.marker { position: absolute; top: -4px; bottom: -4px; left: 0; border: 2px solid var(--use); border-radius: 5px; pointer-events: none; }
+.frow .count { text-align: right; font-size: 13px; color: var(--muted); }
+.frow .count b { color: var(--use); font-weight: 600; }
+
+/* Catégories */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools button {
+  font: 500 13px var(--font-body); color: var(--fg); background: transparent; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+}
+.tools button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tools button:focus-visible { outline: 2px solid var(--kb); outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 560px; }
+th { text-align: left; font: 500 11px var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n { text-align: right; width: 64px; }
+td.mini { width: 40%; }
+.mbar { height: 10px; border-radius: 3px; background: var(--free); position: relative; overflow: hidden; }
+.mbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--kb); }
+.mbar u { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--use); text-decoration: none; }
+.pill { display: inline-block; font: 500 11px var(--font-data); padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.full { color: var(--use); } .pill.part { color: var(--kb); } .pill.none { color: var(--muted); }
+
+/* Pages */
+.pages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.page { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.page b { font: 700 22px var(--font-display); color: var(--use); font-variant-numeric: tabular-nums; }
+.page span { display: block; font-size: 13px; color: var(--muted); }
+/* Commandes cachées */
+.hsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hsum .key.v-utile { border-color: var(--use); } .hsum .key.v-contexte { border-color: var(--kb); } .hsum .key.v-interne { border-color: var(--free); }
+.search { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.search input { flex: 1; min-width: 0; font: 15px var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.search input:focus-visible { outline: 2px solid var(--kb); outline-offset: 1px; }
+.hid { display: grid; gap: 8px; }
+.hid details { border: 1px solid var(--line); border-left: 4px solid var(--free); border-radius: 8px; }
+.hid details.v-utile { border-left-color: var(--use); } .hid details.v-contexte { border-left-color: var(--kb); }
+.hid summary { cursor: pointer; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; list-style: none; }
+.hid summary::-webkit-details-marker { display: none; }
+.hid summary::before { content: "▸"; color: var(--muted); }
+.hid details[open] summary::before { content: "▾"; }
+.hid summary b { font-weight: 600; }
+.hid summary .num { color: var(--muted); font-size: 13px; }
+.hid summary .star { color: var(--use); font-size: 13px; }
+.hid summary:focus-visible { outline: 2px solid var(--kb); outline-offset: -2px; }
+.hid .desc { margin: 0 14px 8px; font-size: 13px; color: var(--muted); }
+.hid table { min-width: 520px; margin: 0 0 6px; }
+.hid td { font-size: 13px; padding: 6px 14px; }
+.hid td.tech { font-family: var(--font-data); font-size: 12px; color: var(--muted); word-break: break-all; }
+.hid td.k { font-family: var(--font-data); font-size: 12px; white-space: nowrap; }
+.hid td.s { color: var(--use); width: 24px; text-align: center; }
+.hid .empty { color: var(--muted); font-style: italic; }
+@media (max-width: 720px) { .hsum { grid-template-columns: 1fr; } }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+dt { font-weight: 600; } dd { margin: 0; color: var(--muted); }
+footer { font-size: 12px; color: var(--muted); text-align: center; }
+
+@media (max-width: 720px) {
+  .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step { grid-template-columns: 1fr; gap: 6px; }
+  .frow { grid-template-columns: 1fr auto; }
+  .frow .bar { grid-column: 1 / -1; grid-row: 2; }
+  section { padding: 16px; }
+  dl { grid-template-columns: 1fr; } dd { margin-bottom: 6px; }
+}
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">SC Panel · Star Citizen LIVE 4.10.0 · relevé du 1er décembre 2026, après ajout de la page Outils</div>
+    <h1>Ce que le jeu permet, ce qui est assigné, ce que le panneau utilise</h1>
+    <p class="lead">Les 1 104 actions que Star Citizen accepte dans son fichier de touches, triées selon qu'elles ont une touche chez toi (réglages du jeu et tes 70 modifications comprises) et selon que SC Panel les déclenche.</p>
+  </header>
+
+  <section aria-labelledby="t-funnel">
+    <h2 id="t-funnel">De 1 104 actions à 170 boutons</h2>
+    <div class="legend">
+      <span><i class="sw kb"></i>Touche clavier</span>
+      <span><i class="sw ms"></i>Souris ou axe seulement</span>
+      <span><i class="sw free"></i>Aucune touche</span>
+      <span><i class="sw use" style="background:var(--use)"></i>Sur SC Panel</span>
+    </div>
+    <div class="funnel" id="funnel"></div>
+    <p class="note">Le panneau envoie des touches clavier et les trois clics de souris (gauche, droit, milieu), mais ni axes ni molette. Les 545 actions au clavier sont prêtes tout de suite ; les 398 sans touche peuvent en recevoir une via ⚙ › « Écrire les raccourcis dans le jeu… ».</p>
+  </section>
+
+  <section aria-labelledby="t-keys">
+    <h2 id="t-keys">En chiffres</h2>
+    <div class="keys" id="keys"></div>
+  </section>
+
+  <section aria-labelledby="t-fam">
+    <h2 id="t-fam">Par grand domaine</h2>
+    <p class="note">Chaque barre fait la longueur du domaine. Le cadre rose marque la part que SC Panel utilise.</p>
+    <div class="fam" id="fam"></div>
+  </section>
+
+  <section aria-labelledby="t-grp">
+    <h2 id="t-grp">Catégories du menu Touches du jeu</h2>
+    <p class="note">Les 754 actions visibles dans le menu des options, avec leurs noms de catégories. Barre bleue : part assignée. Trait rose : part utilisée par le panneau.</p>
+    <div class="tools" role="group" aria-label="Filtrer les catégories">
+      <button type="button" id="f-all" data-f="all" aria-pressed="true">Toutes</button>
+      <button type="button" id="f-used" data-f="used" aria-pressed="false">Utilisées par le panneau</button>
+      <button type="button" id="f-none" data-f="none" aria-pressed="false">Pas encore sur le panneau</button>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Catégorie</th><th class="n">Actions</th><th class="n">Assignées</th><th class="n">Panneau</th><th>Couverture</th></tr></thead>
+      <tbody id="grp"></tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="t-hid" id="cachees">
+    <h2 id="t-hid">Les 350 commandes cachées</h2>
+    <p class="note">Elles n'apparaissent pas dans le menu Touches du jeu, mais le fichier de touches les accepte. Le jeu ne leur donne pas de nom français : les noms ci-dessous sont des traductions faites à partir du nom technique, quand son sens est clair.</p>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--use)"></i>Utile au panneau</span>
+      <span><i class="sw kb"></i>Selon la situation</span>
+      <span><i class="sw free"></i>Interne au jeu ou aux développeurs</span>
+      <span>★ déjà sur SC Panel</span>
+    </div>
+    <div class="hsum" id="hsum"></div>
+    <label class="search" for="hq"><span>Chercher</span><input id="hq" type="search" placeholder="carte, scan, tractor, lumière…" autocomplete="off"></label>
+    <div id="hid" class="hid"></div>
+  </section>
+
+  <section aria-labelledby="t-pages">
+    <h2 id="t-pages">Où sont les 170 actions du panneau</h2>
+    <div class="pages" id="pages"></div>
+  </section>
+
+  <section aria-labelledby="t-read">
+    <h2 id="t-read">Comment lire ces chiffres</h2>
+    <dl>
+      <dt>Existe</dt><dd>L'action figure dans la liste officielle du jeu (defaultProfile.xml, dans Data.p4k).</dd>
+      <dt>Cachée</dt><dd>L'action n'apparaît pas dans le menu Touches du jeu (350 actions : carte, interface, caméra…), mais on peut quand même lui donner une touche par le fichier, ce que fait le panneau.</dd>
+      <dt>Assignée</dt><dd>L'action a une touche ou un clic : celle du jeu par défaut, ou la tienne si tu l'as changée (tes 70 modifications dans actionmaps.xml).</dd>
+      <dt>Utilisée</dt><dd>Un bouton de SC Panel déclenche cette action (layout.json).</dd>
+    </dl>
+  </section>
+
+  <footer>Chiffres tirés de raccourcis-jeu.json, de ton actionmaps.xml LIVE et de layout.json. Le PTU compte 1 096 actions.</footer>
+</main>
+
+<script>
+const D = {"tot":{"total":1104,"clavier":545,"menu":754,"panneau":170,"libre":398,"perso":70,"souris":161,"cache":350},"fam":{"Vol & vaisseau":{"total":528,"clavier":179,"menu":455,"panneau":107,"libre":297,"perso":28,"souris":52,"cache":73},"Interface & divers":{"total":133,"libre":11,"menu":3,"clavier":100,"cache":130,"panneau":13,"souris":22},"À pied & EVA":{"total":236,"clavier":113,"menu":158,"souris":70,"cache":78,"libre":53,"panneau":5,"perso":2},"Véhicule terrestre":{"total":47,"clavier":17,"menu":42,"libre":23,"cache":5,"souris":7},"Caméra & vues":{"total":60,"souris":9,"menu":45,"clavier":48,"libre":3,"cache":15},"Social & emotes":{"total":100,"libre":11,"cache":49,"clavier":88,"menu":51,"panneau":45,"souris":1,"perso":40}},"grp":[["Vol : mouvement",103,34,11],["À pied : tous",83,69,2],["Véhicules : Écrans multifonctions (E.M.F.)",55,17,18],["Véhicules : armes",49,8,2],["Social : Emotes",40,40,40],["Raccourcis, interactions et pensée intérieure",35,23,0],["Caméra : commandes avancées de la caméra",32,32,0],["Véhicules : recyclage",31,18,13],["Vol : alimentation",29,21,6],["Véhicules : sièges et modes d’opérateur",28,11,9],["Véhicules : ciblage",25,10,1],["EVA : toutes",23,13,0],["Véhicules : vue",22,9,1],["Véhicules : parcourir des cibles",22,12,0],["Véhicule terrestre : général",22,12,0],["Véhicule terrestre : déplacement",20,8,0],["Mouvement de la tourelle",17,8,4],["Véhicules : missiles",14,6,0],["Véhicules : cockpit",13,4,4],["Electronic Access : spectateur",13,10,0],["VoIP, FoIP et Suivi de la tête",13,10,0],["Véhicules : boucliers et contre-mesures",12,4,4],["Véhicule : extraction minière",10,9,9],["Tourelle avancée",9,3,1],["Social : général",8,8,2],["Vol : HUD",5,4,3],["E.V.A. - Zero-G Traversal",4,4,0],["Véhicules : scan",3,3,0],["Lumières",3,1,1],["Social : invitations",3,3,3],["Vol : amarrage",2,2,0],["Chronomètre",2,0,0],["Vol : voyage quantique",1,1,0],["Vol : accrochage de cibles",1,1,1],["Vol : radar",1,1,1]],"pages":{"Vol":30,"MFD":18,"Énergie":2,"Combat":17,"Carte":21,"Urgence":7,"Minage":9,"Recyclage":13,"Outils":10,"Journal":3,"Emotes":40}};
+const fmt = n => n.toLocaleString('fr-FR');
+const pct = (a, b) => (100 * a / b).toFixed(2) + '%';
+const T = D.tot, N = T.total;
+
+// Entonnoir : chaque ligne garde l'échelle des 1 104 actions
+const assigned = T.clavier + T.souris;
+const steps = [
+  ['Existent', N, 'dans le jeu', [['kb', T.clavier], ['ms', T.souris], ['free', T.libre]]],
+  ['Assignées', assigned, 'une touche ou un clic', [['kb', T.clavier], ['ms', T.souris], ['ghost', T.libre]]],
+  ['Au clavier', T.clavier, 'prêtes pour le panneau', [['kb', T.clavier], ['ghost', N - T.clavier]]],
+  ['Utilisées', T.panneau, 'par un bouton de SC Panel', [['use', T.panneau], ['ghost', N - T.panneau]]],
+];
+document.getElementById('funnel').innerHTML = steps.map(([t, n, sub, parts]) => `
+  <div class="step">
+    <div class="lbl"><b>${fmt(n)}</b><small>${t} · ${sub}</small></div>
+    <div class="track" role="img" aria-label="${t} : ${n} sur ${N}">${parts.map(([c, v]) => `<i class="${c}" style="width:${pct(v, N)}"></i>`).join('')}</div>
+  </div>`).join('');
+
+const keys = [
+  ['kb', T.clavier, 'avec une touche clavier'],
+  ['ms', T.souris, 'souris ou axe seulement'],
+  ['free', T.libre, 'sans aucune touche'],
+  ['use', T.panneau, 'sur le panneau'],
+  ['', T.cache, 'cachées du menu du jeu'],
+  ['', T.menu, 'visibles dans le menu'],
+  ['', T.perso, 'touches que tu as changées'],
+  ['', D.grp.length, 'catégories dans le menu du jeu'],
+];
+document.getElementById('keys').innerHTML = keys.map(([c, v, l]) =>
+  `<div class="key ${c}"><b>${typeof v === 'number' ? fmt(v) : v}</b><span>${l}</span></div>`).join('');
+
+// Familles, triées par taille, longueur relative au plus grand domaine
+const fam = Object.entries(D.fam).sort((a, b) => b[1].total - a[1].total);
+const maxF = fam[0][1].total;
+document.getElementById('fam').innerHTML = fam.map(([name, f]) => {
+  const kb = f.clavier || 0, ms = f.souris || 0, use = f.panneau || 0;
+  return `<div class="frow">
+    <div class="name">${name}<small>${fmt(f.total)} actions · ${fmt(f.cache || 0)} cachées</small></div>
+    <div style="width:${pct(f.total, maxF)}">
+      <div class="bar" role="img" aria-label="${name} : ${kb} clavier, ${ms} souris, ${f.libre || 0} sans touche, ${use} sur le panneau">
+        <i class="kb" style="width:${pct(kb, f.total)}"></i><i class="ms" style="width:${pct(ms, f.total)}"></i>
+        ${use ? `<span class="marker" style="width:${pct(use, f.total)}"></span>` : ''}
+      </div>
+    </div>
+    <div class="count num"><b>${use}</b> / ${kb + ms}</div>
+  </div>`;
+}).join('');
+
+// Catégories du menu
+const tbody = document.getElementById('grp');
+function renderGroups(filter) {
+  const rows = D.grp.filter(([, , , u]) => filter === 'all' || (filter === 'used' ? u > 0 : u === 0));
+  tbody.innerHTML = rows.map(([name, total, as, use]) => {
+    const pill = use === 0 ? '<span class="pill none">absent</span>'
+      : use >= as && as > 0 ? '<span class="pill full">complet</span>' : '<span class="pill part">partiel</span>';
+    return `<tr>
+      <td>${name} ${pill}</td>
+      <td class="n num">${total}</td><td class="n num">${as}</td><td class="n num">${use}</td>
+      <td class="mini"><div class="mbar" role="img" aria-label="${as} assignées et ${use} sur le panneau, sur ${total}"><i style="width:${pct(as, total)}"></i><u style="width:${pct(use, total)}"></u></div></td>
+    </tr>`;
+  }).join('');
+}
+document.querySelectorAll('.tools button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tools button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderGroups(b.dataset.f);
+  try { localStorage.setItem('sc-actions-filter', b.dataset.f); } catch (e) {}
+}));
+let saved = 'all';
+try { saved = localStorage.getItem('sc-actions-filter') || 'all'; } catch (e) {}
+const start = document.querySelector(`.tools button[data-f="${saved}"]`) || document.getElementById('f-all');
+start.click();
+
+// Commandes cachées
+const H = [{"id":"spaceship_hud","t":"HUD et communications du vaisseau","v":"utile","d":"Mode AR, navigation dans les panneaux du HUD, ouverture du chat et messages tout faits (1 à 5).","a":[["Mode AR (réalité augmentée)","toggle_ar_mode","",1],["Interagir avec le HUD","v_hud_interact_toggle","",0],["Mode HUD suivant","v_hud_cycle_mode_fwd","",0],["Mode HUD précédent","v_hud_cycle_mode_back","",0],["Mode HUD ciblé suivant","v_hud_focused_cycle_mode_fwd","",0],["Mode HUD ciblé précédent","v_hud_focused_cycle_mode_back","",0],["Panneau gauche : haut","v_hud_left_panel_up","",0],["Panneau gauche : bas","v_hud_left_panel_down","",0],["Panneau gauche : gauche","v_hud_left_panel_left","",0],["Panneau gauche : droite","v_hud_left_panel_right","",0],["Valider (HUD)","v_hud_confirm","",0],["Annuler (HUD)","v_hud_cancel","",0],["Stick HUD (X)","v_hud_stick_x","",0],["Stick HUD (Y)","v_hud_stick_y","",0],["Ouvrir le chat","v_comm_open_chat","",0],["Afficher le chat","v_comm_show_chat","",0],["Messages tout faits","v_comm_open_precanned","",1],["Message tout fait 1","v_comm_select_precanned_1","",1],["Message tout fait 2","v_comm_select_precanned_2","",1],["Message tout fait 3","v_comm_select_precanned_3","",1],["Message tout fait 4","v_comm_select_precanned_4","",1],["Message tout fait 5","v_comm_select_precanned_5","",1]]},{"id":"mapui","t":"Carte stellaire","v":"utile","d":"Déplacer la carte, changer de zone, tracer ou effacer un itinéraire. Le panneau en utilise déjà une bonne partie (page Carte).","a":[["Déplacer la carte à gauche","mapui_pan_left","a",0],["Déplacer la carte à droite","mapui_pan_right","d",0],["Déplacer la carte en avant","mapui_pan_forward","w",0],["Déplacer la carte en arrière","mapui_pan_back","s",0],["Monter la carte","mapui_pan_up","space",0],["Descendre la carte","mapui_pan_down","lctrl",0],["Section suivante","mapui_cycle_section_forward","e",1],["Section précédente","mapui_cycle_section_backward","q",1],["Zone suivante","mapui_cycle_zone_forward","lshift+e",1],["Zone précédente","mapui_cycle_zone_backward","lshift+q",1],["Tracer l’itinéraire","mapui_action_planroute","r",1],["Effacer l’itinéraire","mapui_action_clearroute","c",1],["Épingler / désépingler","mapui_action_togglepin","t",1],["Ma position","mapui_action_mylocation","2",1],["Voir toute la zone","mapui_action_toggle_view_entire_zone","z",1],["Actions de saut quantique","mapui_action_toggleQTActions","lshift",1],["Aller à la sélection","mapui_action_goto_selection","3",1],["Revenir en arrière","mapui_action_step_back","4",1],["Carte locale","mapui_action_goto_localmap","1",1]]},{"id":"spaceship_scanning","t":"Scanner du vaisseau","v":"utile","d":"Passer d'un onglet, d'une page ou d'un contact à l'autre dans l'écran de scan.","a":[["Onglet de scan précédent","v_ui_prev_scan_tab","left",1],["Onglet de scan suivant","v_ui_next_scan_tab","right",1],["Page de scan précédente","v_ui_prev_scan_page","up",1],["Page de scan suivante","v_ui_next_scan_page","down",1],["Page de contacts précédente","v_ui_prev_contact_page","rctrl+left",1],["Page de contacts suivante","v_ui_next_contact_page","rctrl+right",1],["Contact précédent","v_ui_prev_contact","rctrl+up",1],["Contact suivant","v_ui_next_contact","rctrl+down",1]]},{"id":"tractor_beam","t":"Rayon tracteur","v":"utile","d":"Tourner, lâcher, lancer l'objet tenu et remettre sa rotation à zéro.","a":[["Activer la rotation","tractor_beam_rotate","r",1],["Rotation (axe X)","tractor_beam_rotate_x","maxis_x",0],["Rotation (axe Y)","tractor_beam_rotate_y","maxis_y",0],["Rotation Z +","tractor_beam_rotate_z_up","mwheel_up",0],["Rotation Z −","tractor_beam_rotate_z_down","mwheel_down",0],["Lâcher l’objet","tractor_beam_detach","b",1],["Lancer l’objet","tractor_beam_throw","mouse2",0],["Remettre la rotation à zéro","tractor_beam_reset_rotation","mouse3",1]]},{"id":"lights_controller","t":"Lumières","v":"utile","d":"Feux de position et éclairage de la cabine, séparément des phares.","a":[["Feux de position","v_toggle_running_lights","",1],["Lumières de la cabine","v_toggle_cabin_lights","",1]]},{"id":"player","t":"À pied","v":"contexte","d":"Maîtriser, neutraliser, soigner une cible, modes de la visière, écrans 3D (boutiques, mobiGlas), choix de dialogue.","a":[["","rotateyaw","maxis_x",0],["","rotatepitch","maxis_y",0],["Maîtriser","restrain","",0],["Neutralisation mortelle","takedown_lethal","mouse3",0],["Objet suivant","nextitem","",0],["Objet précédent","prevItem","",0],["Utiliser","use","e",0],["Accessoire du bas","useAttachmentBottom","",0],["Accessoire du haut","useAttachmentTop","",0],["Soigner la cible","combathealtarget","",0],["Mode de visière suivant","visor_next_mode","",0],["Mode de visière précédent","visor_prev_mode","",0],["Choisir l’objet","selectitem","mouse1",0],["Annuler le choix","cancelselect","mouse2",0],["Bascule du curseur (bloque la souris)","toggle_cursor_input","f11",0],["Caméra 3e personne : haut","pan_thirdperson_up","up",0],["Caméra 3e personne : bas","pan_thirdperson_down","down",0],["","break_conversation_effects","",0],["","hmd_rotateyaw","hmd_yaw",0],["","hmd_rotatepitch","hmd_pitch",0],["","hmd_rotateroll","hmd_roll",0],["Valider (HUD à pied)","pl_hud_confirm","enter",0],["Mode AR (réalité augmentée)","toggle_ar_mode","",0],["Mode AR : action précédente","ar_mode_scroll_action_up","mwheel_up",0],["Mode AR : action suivante","ar_mode_scroll_action_down","mwheel_down",0],["Boutique : zoom avant","shop_camera_zoom_in","mwheel_up",0],["Boutique : zoom arrière","shop_camera_zoom_out","mwheel_down",0],["","shop_camera_mouseyaw","maxis_x",0],["","shop_camera_mousepitch","maxis_y",0],["Vue spectateur pure","spectate_enterpuremode","",0],["","ui_3d_display_select","mouse1",0],["","ui_3d_display_reorient","r",0],["","ui_3d_display_center","e mouse1",0],["","ui_3d_display_decenter","mouse2",0],["","ui_3d_display_zoom_out_button","npminus",0],["","ui_3d_display_zoom_in_button","npplus",0],["","ui_3d_display_zoom_in_analog","",0],["","ui_3d_display_zoom_out_analog","",0],["","ui_3d_display_zoom_out_wheel","mwheel_down",0],["","ui_3d_display_zoom_in_wheel","mwheel_up",0],["","ui_3d_display_pan_toggle","mouse2",0],["","ui_3d_display_rotate_toggle","mouse1",0],["","ui_3d_display_zoom_toggle","mouse3",0],["","ui_3d_display_toggledPanX","maxis_x",0],["","ui_3d_display_toggledPanY","maxis_y",0],["","ui_3d_display_toggledYaw","maxis_x",0],["","ui_3d_display_toggledPitch","maxis_y",0],["","ui_3d_display_toggledZoom","maxis_y",0],["","ui_3d_display_nonToggledPanUp","w",0],["","ui_3d_display_nonToggledPanDown","s",0],["","ui_3d_display_nonToggledPanLeft","a",0],["","ui_3d_display_nonToggledPanRight","d",0],["","ui_3d_display_nonToggledYawUp","up",0],["","ui_3d_display_nonToggledYawDown","down",0],["","ui_3d_display_nonToggledPitchLeft","left",0],["","ui_3d_display_nonToggledPitchRight","right",0],["","ui_3d_display_pinMode","lctrl",0],["","ui_3d_display_pinSelect","mouse1",0],["Réponse 1","pc_conversation_option1","1",0],["Réponse 2","pc_conversation_option2","2",0],["Réponse 3","pc_conversation_option3","3",0],["Réponse 4","pc_conversation_option4","4",0],["Réponse 5","pc_conversation_option5","5",0],["Réponse précédente","pc_conversation_option_up","mwheel_up",0],["Réponse suivante","pc_conversation_option_down","mwheel_down",0],["Valider la réponse","pc_conversation_option_select","mouse1",0]]},{"id":"vehicle_mobiglas","t":"Écrans 3D en vaisseau","v":"contexte","d":"Zoom, rotation et déplacement des affichages holographiques (carte, mobiGlas).","a":[["","ui_3d_display_select","mouse1",0],["","ui_3d_display_reorient","r",0],["","ui_3d_display_center","e mouse1",0],["","ui_3d_display_decenter","mouse2",0],["","ui_3d_display_zoom_out_button","npminus",0],["","ui_3d_display_zoom_in_button","npplus",0],["","ui_3d_display_zoom_in_analog","",0],["","ui_3d_display_zoom_out_analog","",0],["","ui_3d_display_zoom_out_wheel","mwheel_down",0],["","ui_3d_display_zoom_in_wheel","mwheel_up",0],["","ui_3d_display_pan_toggle","mouse2",0],["","ui_3d_display_rotate_toggle","mouse1",0],["","ui_3d_display_zoom_toggle","mouse3",0],["","ui_3d_display_toggledPanX","maxis_x",0],["","ui_3d_display_toggledPanY","maxis_y",0],["","ui_3d_display_toggledYaw","maxis_x",0],["","ui_3d_display_toggledPitch","maxis_y",0],["","ui_3d_display_toggledZoom","maxis_y",0],["","ui_3d_display_nonToggledPanUp","w",0],["","ui_3d_display_nonToggledPanDown","s",0],["","ui_3d_display_nonToggledPanLeft","a",0],["","ui_3d_display_nonToggledPanRight","d",0],["","ui_3d_display_nonToggledYawUp","up",0],["","ui_3d_display_nonToggledYawDown","down",0],["","ui_3d_display_nonToggledPitchLeft","left",0],["","ui_3d_display_nonToggledPitchRight","right",0],["","ui_3d_display_pinMode","lctrl",0],["","ui_3d_display_pinSelect","mouse1",0]]},{"id":"hacking","t":"Mini-jeu de piratage","v":"contexte","d":"Déplacement, rotation et capacités (injection, ping, ralentissement, échange) pendant un piratage.","a":[["","hacking_minigame_debug_toggle_command_input","rshift",0],["","hacking_minigame_debug_mouse_x","maxis_x",0],["","hacking_minigame_debug_mouse_y","maxis_y",0],["","hacking_minigame_mouse_lmb","mouse1",0],["","hacking_minigame_mouse_rmb","mouse2",0],["Abandonner le piratage","hacking_minigame_abort","y",0],["Aide du piratage","hacking_minigame_help_window_toggle","h",0],["","hacking_minigame_camera_control","mouse3",0],["","hacking_minigame_camera_x","maxis_x",0],["","hacking_minigame_camera_y","maxis_y",0],["Haut","hacking_minigame_movement_up","w",0],["Bas","hacking_minigame_movement_down","s",0],["Gauche","hacking_minigame_movement_left","a",0],["Droite","hacking_minigame_movement_right","d",0],["Tourner (horaire)","hacking_minigame_swap_rotate_cw","mwheel_down",0],["Tourner (anti-horaire)","hacking_minigame_swap_rotate_ccw","mwheel_up",0],["Capacité : injection","hacking_minigame_ability_inject","f",0],["Capacité : ping","hacking_minigame_ability_ping","tab",0],["Capacité : ralentir","hacking_minigame_ability_slowdown","q",0],["Capacité : échange","hacking_minigame_ability_swap","r",0],["Capacité : traverser les bords","hacking_minigame_ability_wraparound","e",0],["","hacking_minigame_cycle_input_mode","i",0]]},{"id":"spectator","t":"Mode spectateur","v":"contexte","d":"Caméra libre en mode spectateur (Arena Commander, Electronic Access).","a":[["","spectate_gen_nextcamera","n",0],["","spectate_moveleft","a",0],["","spectate_moveright","d",0],["","spectate_moveforward","w",0],["","spectate_moveback","s",0],["","spectate_moveup","space",0],["","spectate_movedown","lctrl",0],["","spectate_freecam_sprint","lshift",0],["","spectate_toggle_freecam","z",0],["","spectate_toggle_thirdperson","f4",0],["","spectate_roll_left","q",0],["","spectate_roll_right","e",0],["","spectate_speed_increment","mwheel_up",0],["","spectate_speed_decrement","mwheel_down",0],["","spectate_free_look","z",0]]},{"id":"spaceship_general","t":"Vaisseau : général","v":"contexte","d":"Choix de réponse dans une conversation (1 à 5) et vue spectateur.","a":[["Vue spectateur pure","spectate_enterpuremode","",0],["Réponse 1","pc_conversation_option1","1",0],["Réponse 2","pc_conversation_option2","2",0],["Réponse 3","pc_conversation_option3","3",0],["Réponse 4","pc_conversation_option4","4",0],["Réponse 5","pc_conversation_option5","5",0]]},{"id":"spaceship_view","t":"Vue du vaisseau","v":"contexte","d":"Vues internes et axes de regard absolus (casque VR, trackers).","a":[["","v_view_yaw_absolute","hmd_yaw",0],["","v_view_pitch_absolute","hmd_pitch",0],["","v_view_roll_absolute","hmd_roll",0],["Vue interne suivante","v_view_cycle_internal_fwd","",0],["Option de vue","v_view_option","",0],["Interagir (vue)","v_view_interact","f",0]]},{"id":"vehicle_general","t":"Véhicule : général","v":"contexte","d":"Doublons de vue et bascule du curseur. La bascule du curseur bloque la souris : à éviter.","a":[["Option de vue","v_view_option","",0],["Bascule du curseur (bloque la souris)","v_toggle_cursor_input","f11",0],["","v_view_yaw_absolute","hmd_yaw",0],["","v_view_pitch_absolute","hmd_pitch",0],["","v_view_roll_absolute","hmd_roll",0]]},{"id":"IFCS_controls","t":"Boutons IFCS de manette","v":"contexte","d":"Boutons A, B, X, Y du contrôle de vol à la manette.","a":[["","v_IFCS_A","rctrl+a",0],["","v_IFCS_B","rctrl+b",0],["","v_IFCS_X","rctrl+x",0],["","v_IFCS_Y","rctrl+y",0]]},{"id":"player_choice","t":"Choix contextuels","v":"contexte","d":"Objet principal, secondaire, retour, sortir l'objet rangé.","a":[["Objet principal","pc_item_primary","mouse1",0],["Objet secondaire","pc_item_secondary","mouse2",0],["Retour","pc_ui_back","mouse2",0],["Sortir l’objet rangé","pc_pit_item_unstown","",0]]},{"id":"spaceship_auto_weapons","t":"Armes automatiques","v":"contexte","d":"Activer ou couper l'IA des armes automatiques.","a":[["IA des armes automatiques","v_weapon_toggle_ai","slash",1]]},{"id":"default","t":"Interface générale","v":"interne","d":"Navigation dans les menus, copier-coller, passer une cinématique, pause. Le jeu les gère lui-même.","a":[["Passer la cinématique","skip_cutscene","",0],["","cam_toggle_cinematic","backspace",0],["Objectifs","objectives","o",0],["","toggle_trackview","]",0],["","toggle_action_profile","",0],["","retry","x",0],["","ready","x",0],["","flymode","f3",0],["","flymode_strafe_up","space",0],["","flymode_strafe_down","lctrl",0],["","flymode_roll_left","q",0],["","flymode_roll_right","e",0],["Pause","ui_toggle_pause","esc",0],["","ui_click","enter",0],["","ui_back","esc",0],["","ui_up","up",0],["","ui_down","down",0],["","ui_left","left",0],["","ui_right","right",0],["","ui_select","enter",0],["","ui_secondary_select","",0],["","ui_radialmenu_pageleft","left",0],["","ui_radialmenu_pageright","right",0],["","ui_confirm","",0],["","ui_reset","",0],["","ui_skip_video","space",0],["","ui_hide_hint","f",0],["","ui_primaryTab_increment","e",0],["","ui_primaryTab_decrement","q",0],["","ui_secondaryTab_increment","",0],["","ui_secondaryTab_decrement","",0],["","ui_focus_increment","tab",0],["","ui_focus_decrement","lshift+tab",0],["","flashui_mouse","mouse1 maxis_x maxis_y mwheel_up mwheel_down",0],["","flashui_return","enter npenter",0],["","flashui_backspace","backspace",0],["","flashui_spacebar","space",0],["","flashui_tab","tab",0],["","flashui_kp_2","",0],["","flashui_kp_3","",0],["","flashui_kp_4","",0],["","flashui_kp_7","",0],["","flashui_up","up",0],["","flashui_down","down",0],["","flashui_left","left",0],["","flashui_right","right",0],["Copier","ui_copy","lctrl+c",0],["Couper","ui_cut","lctrl+x",0],["Coller","ui_paste","lctrl+v",0]]},{"id":"character_customizer","t":"Création de personnage","v":"interne","d":"Rotation, zoom et réglages de l'éditeur de personnage.","a":[["","character_customizer_yaw","maxis_x",0],["","character_customizer_pitch","maxis_y",0],["","character_customizer_gp_yaw","",0],["","character_customizer_gp_pitch","",0],["","character_customizer_zoom_in","mwheel_up",0],["","character_customizer_zoom_out","mwheel_down",0],["","character_customizer_select","f mouse1",0],["","character_customizer_enable_dna_edit","mouse1",0],["","character_customizer_enable_rotation","lshift",0],["","character_customizer_enable_mouse_rotation","mouse2",0],["","character_customizer_library_scroll_up","up mwheel_up",0],["","character_customizer_library_scroll_down","down mwheel_down",0],["","character_customizer_edit_dna_pos","right",0],["","character_customizer_edit_dna_neg","left",0],["","character_customizer_yaw_left","left",0],["","character_customizer_yaw_right","right",0],["","character_customizer_pitch_up","up",0],["","character_customizer_pitch_down","down",0],["","character_customizer_step_up","e",0],["","character_customizer_step_down","q",0],["","character_customizer_feature_up","d",0],["","character_customizer_feature_down","a",0],["","character_customizer_dnamode_up","d",0],["","character_customizer_dnamode_down","a",0],["","character_customizer_next_material_region","f",0],["","character_customizer_toggle_face_tracking","space",0],["","character_customizer_dnaHandle_select","",0],["","character_customizer_dnaHandle_deselect","",0]]},{"id":"flycam","t":"Caméra libre (développeurs)","v":"interne","d":"Caméra de tournage des développeurs. Inactive sur les serveurs publics.","a":[["","flycam_rotateyaw","",0],["","flycam_rotatepitch","",0],["","flycam_rotateyaw_mouse","maxis_x",0],["","flycam_rotatepitch_mouse","maxis_y",0],["","flycam_movey","",0],["","flycam_movefwd","w",0],["","flycam_moveback","s",0],["","flycam_movex","",0],["","flycam_moveright","d",0],["","flycam_moveleft","a",0],["","flycam_movez","",0],["","flycam_moveup","q",0],["","flycam_movedown","e",0],["","flycam_speedup","up",0],["","flycam_speeddown","down",0],["","flycam_turbo","space",0],["","flycam_setpoint","z",0],["","flycam_play","x",0],["","flycam_clear","c",0]]},{"id":"RemoteRigidEntityController","t":"Contrôle d’objet à distance","v":"interne","d":"Pilotage d'objets à distance utilisé par les outils internes.","a":[["","remote_moveForward","w",0],["","remote_moveBack","s",0],["","remote_moveLeft","a",0],["","remote_moveRight","d",0],["","remote_moveUp","space",0],["","remote_moveDown","lctrl",0],["","remote_scaleUp","c",0],["","remote_scaleDown","z",0],["","remote_rollLeft","q",0],["","remote_rollRight","e",0],["","remote_rotatePitch","maxis_x",0],["","remote_rotateYaw","maxis_y",0],["","remote_switchControl","v",0],["","remote_stopControl","y",0],["","remote_action1","mouse1",0],["","remote_action2","mouse2",0],["","remote_switchTarget","b",0]]},{"id":"debug","t":"Débogage","v":"interne","d":"Mode dieu, pause, téléportation : commandes de développeurs, inactives en jeu normal.","a":[["Mode dieu","godmode","f9",0],["","debug_pause","pause",0],["","pause_and_fly","rctrl+p",0],["","debug_pause_alt","rctrl+o",0],["","debug_time_slower","rctrl+minus",0],["","debug_time_faster","rctrl+equals",0],["Téléporter à la caméra","teleport_to_camera","rctrl+t",0],["","toggleaidebugdraw","f11",0],["","ai_DebugCenterViewAgent","npdivide",0],["","togglepdrawhelpers","f10",0],["","mannequin_debugai","npmultiply",0],["","pl_result_state_debug_target","npperiod",0],["","mov_advance_all_sequences","end",0],["","mov_pause_resume_all_sequences","home",0]]},{"id":"ui_textfield","t":"Champs de texte","v":"interne","d":"Entrée, retour arrière et flèches quand on tape du texte. Réservé à l'interface.","a":[["","ui_textfield_enter","enter npenter",0],["","ui_textfield_backspace","backspace",0],["","ui_textfield_arrow_up","up",0],["","ui_textfield_arrow_down","down",0],["","ui_textfield_arrow_left","left",0],["","ui_textfield_arrow_right","right",0]]},{"id":"server_renderer","t":"Rendu serveur","v":"interne","d":"Changement de vue côté serveur, sans effet pour un joueur.","a":[["","v_view_cycle_fwd","f4",0]]}];
+const VL = { utile: 'Utile au panneau', contexte: 'Selon la situation', interne: 'Interne' };
+const VD = { utile: 'les plus intéressantes pour le panneau', contexte: 'utiles dans un moment précis du jeu', interne: 'menus, éditeur, outils de développeurs' };
+document.getElementById('hsum').innerHTML = Object.keys(VL).map(v => {
+  const n = H.filter(f => f.v === v).reduce((s, f) => s + f.a.length, 0);
+  return `<div class="key v-${v}"><b>${n}</b><span>${VL[v]} · ${VD[v]}</span></div>`;
+}).join('');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const keyName = k => k ? k.split(' ').join(' · ') : '';
+function renderHidden(q) {
+  const nq = norm(q.trim());
+  const html = H.map(f => {
+    const rows = f.a.filter(([fr, a, k]) => !nq || norm(f.t + ' ' + fr + ' ' + a.replace(/_/g, ' ') + ' ' + k).includes(nq));
+    if (!rows.length) return '';
+    const used = f.a.filter(r => r[3]).length;
+    return `<details class="v-${f.v}"${nq || f.v === 'utile' ? ' open' : ''}>
+      <summary><b>${esc(f.t)}</b><span class="num">${rows.length}${nq ? ' / ' + f.a.length : ''} actions · ${VL[f.v]}</span>${used ? `<span class="star">★ ${used} sur le panneau</span>` : ''}</summary>
+      <p class="desc">${esc(f.d)}</p>
+      <div class="scroll"><table><tbody>${rows.map(([fr, a, k, u]) => `<tr>
+        <td class="s">${u ? '★' : ''}</td>
+        <td>${fr ? esc(fr) : '<span class="empty">sans traduction</span>'}</td>
+        <td class="tech">${esc(f.id)}/${esc(a)}</td>
+        <td class="k">${k ? esc(keyName(k)) : '<span class="empty">aucune touche</span>'}</td>
+      </tr>`).join('')}</tbody></table></div>
+    </details>`;
+  }).join('');
+  document.getElementById('hid').innerHTML = html || '<p class="note">Aucune commande cachée ne correspond.</p>';
+}
+const hq = document.getElementById('hq');
+hq.addEventListener('input', () => renderHidden(hq.value));
+renderHidden(hq.value || '');
+
+// Pages du panneau, dans l'ordre du panneau
+document.getElementById('pages').innerHTML = Object.entries(D.pages).map(([p, n]) =>
+  `<div class="page"><b>${n}</b><span>${p}</span></div>`).join('');
+</script>

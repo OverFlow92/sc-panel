@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boot SC Panel B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;800&family=Share+Tech+Mono&display=swap">
+<style>
+/* VOICE  : cockpit qui démarre, technique et sobre.
+   IDEA   : séquence de diagnostic d'un vaisseau (piste B) : contrôles qui défilent, logo hologramme qui se stabilise.
+   PICTURE: le logo OF92 en 3 couches décalées qui se recalent, à côté de la liste des contrôles.
+   COLOUR : fond nuit du panneau, une seule couleur d'accent = celle choisie par le joueur (--acc).
+   TYPE   : Exo 2 pour le nom, Share Tech Mono pour les lignes machine. LAYOUT : deux colonnes, empilées en portrait. */
+:root { color-scheme: dark; --bg: #0b1219; --ink: #d7e3ee; --dim: #5d7183; --acc: #3cc8f5; --acc-rgb: 60, 200, 245;
+  --mono: "Share Tech Mono", ui-monospace, Consolas, monospace; --disp: "Exo 2", "Segoe UI", sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--mono); overflow: hidden; }
+
+/* Écran de boot */
+#boot { position: fixed; inset: 0; display: grid; place-items: center; cursor: pointer;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 35% 45%, rgba(var(--acc-rgb), .07), transparent 60%), var(--bg); }
+#boot::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(var(--acc-rgb), .04) 0 1px, transparent 1px 3px); }
+.frame { position: relative; width: min(920px, 100%); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(18px, 3vw, 34px); }
+/* Coins du cadre qui se tracent */
+.frame i { position: absolute; width: 26px; height: 26px; border: 2px solid var(--acc); opacity: 0; animation: corner .35s ease-out forwards; }
+.frame i:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.frame i:nth-child(2) { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.frame i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+@keyframes corner { from { opacity: 0; transform: scale(1.6); } to { opacity: .8; transform: none; } }
+
+/* Logo hologramme : 3 couches qui se recalent */
+.logo { position: relative; aspect-ratio: 1; width: min(100%, 300px); justify-self: center; }
+.logo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.l-plate { animation: holo-a 1.5s cubic-bezier(.2, .7, .2, 1) .25s both; }
+.l-glyph { animation: holo-b 1.5s cubic-bezier(.2, .7, .2, 1) .45s both; }
+.l-bar   { animation: holo-c 1.3s cubic-bezier(.2, .7, .2, 1) .9s both; }
+@keyframes holo-a { 0% { opacity: 0; transform: translate(-14px, 6px); } 20% { opacity: .5; } 30% { opacity: .15; } 45% { opacity: .7; }
+  100% { opacity: 1; transform: none; } }
+@keyframes holo-b { 0% { opacity: 0; transform: translate(16px, -8px); filter: blur(3px); } 25% { opacity: .6; } 35% { opacity: .2; }
+  55% { opacity: .9; filter: blur(0); } 100% { opacity: 1; transform: none; } }
+@keyframes holo-c { 0% { opacity: 0; transform: translateX(-30px) scaleX(.2); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.lock { position: absolute; inset: -6%; border: 2px solid var(--acc); border-radius: 6px; opacity: 0; animation: lock .6s ease-out 2.05s both; }
+@keyframes lock { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.12); } }
+
+/* Colonne diagnostic */
+.diag { display: grid; gap: 14px; }
+.name { font: 800 clamp(26px, 4vw, 40px)/1.05 var(--disp); letter-spacing: .02em; opacity: 0; animation: fade .4s ease-out .1s both; }
+.name span { color: var(--acc); }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: clamp(13px, 1.6vw, 15px); }
+.lines li { display: flex; gap: 8px; white-space: nowrap; opacity: 0; animation: fade .05s linear var(--d) both; }
+.lines .lb { overflow: hidden; width: 0; animation: type .22s steps(var(--n), end) var(--d) forwards; }
+.lines .dots { flex: 1; overflow: hidden; color: var(--dim); }
+.lines .dots::before { content: "··································································"; }
+.lines .st { display: grid; color: var(--dim); }
+.lines .st > * { grid-area: 1 / 1; }
+.lines .w { animation: gone .01s linear calc(var(--d) + .3s) forwards; }
+.lines .v { color: var(--acc); opacity: 0; animation: fade .01s linear calc(var(--d) + .3s) forwards; }
+.lines li.val .v { color: var(--ink); }
+@keyframes type { to { width: calc(var(--n) * 1ch); } }
+@keyframes gone { to { opacity: 0; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.bar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 12px; }
+.bar b { background: rgba(var(--acc-rgb), .14); animation: seg .08s linear calc(.3s + var(--i) * .075s) forwards; }
+@keyframes seg { to { background: var(--acc); box-shadow: 0 0 6px rgba(var(--acc-rgb), .7); } }
+.ready { font: 600 clamp(15px, 2vw, 18px)/1 var(--disp); letter-spacing: .14em; color: var(--acc);
+  text-shadow: 0 0 10px rgba(var(--acc-rgb), .7); opacity: 0; animation: blink .5s steps(2) 2.3s 2 both, fade .1s linear 3.3s forwards; }
+@keyframes blink { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+.skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  color: var(--dim); font-size: 12px; }
+
+/* Sortie vers le panneau */
+#boot.out { animation: out .45s ease-in forwards; }
+@keyframes out { to { opacity: 0; transform: scale(1.03); visibility: hidden; } }
+
+/* Ce qui suit le boot dans la démo : un faux panneau et les réglages */
+#after { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; padding: 16px; text-align: center; font-family: var(--disp); }
+#after h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); font-weight: 800; }
+#after p { margin: 0; color: var(--dim); font: 14px/1.5 var(--mono); }
+.swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.swatches button, .replay { font: 14px var(--mono); color: var(--ink); background: transparent; border: 1px solid #263646;
+  border-radius: 4px; min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.swatches button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
+.swatches i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.replay { justify-self: center; border-color: var(--acc); color: var(--acc); font-size: 16px; padding: 0 22px; }
+button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+@media (orientation: portrait), (max-width: 640px) {
+  .frame { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .logo { width: min(52vw, 220px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boot *, #boot *::before, #boot *::after { animation-duration: .01s !important; animation-delay: 0s !important; }
+}
+</style>
+</head>
+<body>
+<div id="after">
+  <h1>Ici s'affiche le panneau</h1>
+  <p>Couleur d'accent : celle que le joueur a choisie dans ⚙ (démo : choisis-en une).</p>
+  <div class="swatches" id="sw"></div>
+  <button class="replay" id="replay" type="button">↻ Rejouer le boot</button>
+</div>
+
+<div id="boot" role="img" aria-label="Démarrage de SC Panel">
+  <div class="frame">
+    <i></i><i></i><i></i><i></i>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64" class="l-plate"><path d="M4.75 4A1.25 1.25 0 0 1 6 2.75L58 2.75A1.25 1.25 0 0 1 59.25 4L59.25 50A1.25 1.25 0 0 1 58.884 50.884L48.884 60.884A1.25 1.25 0 0 1 48 61.25L6 61.25A1.25 1.25 0 0 1 4.75 60Z" fill="#172330" stroke="var(--acc)" stroke-width=".6"/></svg>
+      <svg viewBox="0 0 64 64" class="l-glyph"><path fill="var(--ink)" d="M16 7.8H21A6.2 6.2 0 0 1 27.2 14V24A6.2 6.2 0 0 1 21 30.2H16A6.2 6.2 0 0 1 9.8 24V14A6.2 6.2 0 0 1 16 7.8ZM16 12.2A1.8 1.8 0 0 0 14.2 14V24A1.8 1.8 0 0 0 16 25.8H21A1.8 1.8 0 0 0 22.8 24V14A1.8 1.8 0 0 0 21 12.2ZM29.8 7.8L34.2 7.8L34.2 30.2L29.8 30.2ZM29.8 7.8L46.7 7.8L46.7 12.2L29.8 12.2ZM15.5 32.8H21.5A5.7 5.7 0 0 1 27.2 38.5V41A5.7 5.7 0 0 1 21.5 46.7H15.5A5.7 5.7 0 0 1 9.8 41V38.5A5.7 5.7 0 0 1 15.5 32.8ZM15.5 37.2A1.3 1.3 0 0 0 14.2 38.5V41A1.3 1.3 0 0 0 15.5 42.3H21.5A1.3 1.3 0 0 0 22.8 41V38.5A1.3 1.3 0 0 0 21.5 37.2ZM22.8 36.8L27.2 36.8L27.2 55.2L22.8 55.2ZM10.8 50.8L27.2 50.8L27.2 55.2L10.8 55.2ZM29.8 32.8L47.2 32.8L47.2 37.2L29.8 37.2ZM42.8 32.8L47.2 32.8L47.2 46.2L42.8 46.2ZM29.8 41.8L47.2 41.8L47.2 46.2L29.8 46.2ZM29.8 41.8L34.2 41.8L34.2 55.2L29.8 55.2ZM29.8 50.8L47.7 50.8L47.7 55.2L29.8 55.2Z"/></svg>
+      <svg viewBox="0 0 64 64" class="l-bar"><path d="M29.8 16.8L43.2 16.8L43.2 21.2L29.8 21.2Z" fill="var(--acc)"/></svg>
+      <div class="lock"></div>
+    </div>
+    <div class="diag">
+      <div class="name">SC <span>PANEL</span></div>
+      <ul class="lines" id="lines"></ul>
+      <div class="bar" id="bar"></div>
+      <div class="ready">SYSTÈMES EN LIGNE</div>
+    </div>
+  </div>
+  <div class="skip">Toucher pour passer</div>
+</div>
+
+<script>
+{
+  // Contrôles affichés. Dans le panneau, les valeurs viendront de /api/state (canal, version, nombre d'actions).
+  const CHECKS = [
+    ['ALIMENTATION', 'OK'],
+    ['LIAISON PC', 'OK'],
+    ['JETON', 'VALIDE'],
+    ['CANAL', 'PTU 5.0.0', true],
+    ['RACCOURCIS', '1 096', true],
+    ['TOUCHES ÉVITÉES', '6', true],
+    ['PANNEAU', 'v1.3.0', true],
+  ];
+  const THEMES = { RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d',
+    MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f' };
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lines = document.getElementById('lines');
+  lines.innerHTML = CHECKS.map(([l, v, val], i) => `<li class="${val ? 'val' : ''}" style="--d:${(.35 + i * .2).toFixed(2)}s;--n:${l.length}">
+    <span class="lb">${esc(l)}</span><span class="dots"></span><span class="st"><span class="w">…</span><span class="v">${esc(v)}</span></span></li>`).join('');
+  document.getElementById('bar').innerHTML = Array.from({ length: 24 }, (_, i) => `<b style="--i:${i}"></b>`).join('');
+
+  const boot = document.getElementById('boot');
+  let timer;
+  function finish() { clearTimeout(timer); boot.classList.add('out'); }
+  function play() {
+    clearTimeout(timer);
+    boot.classList.remove('out');
+    const clone = boot.cloneNode(true);       // relance toutes les animations CSS
+    boot.replaceWith(clone);
+    window.bootEl = clone;
+    clone.addEventListener('click', () => { clearTimeout(timer); clone.classList.add('out'); });
+    timer = setTimeout(() => clone.classList.add('out'), 3500);
+  }
+  boot.addEventListener('click', finish);
+  timer = setTimeout(finish, 3500);
+
+  function setAccent(name) {
+    const hex = THEMES[name];
+    const n = parseInt(hex.slice(1), 16);
+    document.documentElement.style.setProperty('--acc', hex);
+    document.documentElement.style.setProperty('--acc-rgb', `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`);
+    document.querySelectorAll('#sw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === name));
+    try { localStorage.setItem('boot-demo-accent', name); } catch (e) {}
+  }
+  const sw = document.getElementById('sw');
+  sw.innerHTML = Object.entries(THEMES).map(([n, c]) => `<button type="button" data-t="${n}" style="--c:${c}" aria-pressed="false"><i></i>${n}</button>`).join('');
+  sw.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setAccent(b.dataset.t); play(); } });
+  document.getElementById('replay').addEventListener('click', play);
+  let saved = 'RSI';
+  try { saved = localStorage.getItem('boot-demo-accent') || 'RSI'; } catch (e) {}
+  setAccent(THEMES[saved] ? saved : 'RSI');
+}
+</script>
+</body>
+</html>

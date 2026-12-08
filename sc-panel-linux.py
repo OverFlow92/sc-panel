@@ -48,6 +48,33 @@ CYAN, DIM, AMBER, RED, GREEN = rgb(60, 200, 245), rgb(110, 130, 145), rgb(245, 1
 LOG_LOCK = threading.Lock()
 
 
+def boot_sequence(checks):
+    """Démarrage façon diagnostic de vaisseau (~1,3 s), comme sur Windows. Seulement dans un vrai terminal ;
+    SC_PANEL_NO_ANIM=1 la désactive."""
+    if not COLOR or os.environ.get('SC_PANEL_NO_ANIM'):
+        return
+    out = sys.stdout
+    try:
+        out.write('\033[?25l\n  %sSC PANEL%s  %s· diagnostic%s\n\n' % (CYAN, RESET, DIM, RESET))
+        out.flush()
+        for label, value, color in checks:
+            out.write('    %-18s' % label); out.flush(); time.sleep(.02)
+            out.write('%s%s %s' % (DIM, '·' * 16, RESET)); out.flush(); time.sleep(.035)
+            out.write('%s%s%s\n' % (color, value, RESET)); out.flush()
+        out.write('\n    %s%s%s\r    %s' % (DIM, ' '.join(['■'] * 24), RESET, CYAN))
+        for _ in range(24):
+            out.write('■ '); out.flush(); time.sleep(.015)
+        out.write(RESET + '\n\n')
+        for _ in range(2):
+            out.write('\r    %sSYSTEMES EN LIGNE%s' % (CYAN, RESET)); out.flush(); time.sleep(.16)
+            out.write('\r    ' + ' ' * 17); out.flush(); time.sleep(.09)
+        out.write('\r    %sSYSTEMES EN LIGNE%s\n' % (CYAN, RESET)); out.flush(); time.sleep(.3)
+    except (OSError, ValueError):
+        pass
+    finally:
+        out.write('\033[?25h'); out.flush()
+
+
 def log(msg):
     stamp = time.strftime('%H:%M:%S')
     prefix = '[simulation] ' if DRY_RUN else ''
@@ -97,6 +124,7 @@ class VirtualDevice:
             fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_REL)
             fcntl.ioctl(self.fd, UI_SET_RELBIT, 0)
             fcntl.ioctl(self.fd, UI_SET_RELBIT, 1)
+            fcntl.ioctl(self.fd, UI_SET_RELBIT, 8)  # REL_WHEEL : curseurs « molette » du panneau
         setup = struct.pack('HHHH80sI', 0x03, 0x1209, 0x5C50 + (1 if pointer else 0), 1, name.encode()[:79], 0)
         fcntl.ioctl(self.fd, UI_DEV_SETUP, setup)
         fcntl.ioctl(self.fd, UI_DEV_CREATE)
@@ -107,6 +135,10 @@ class VirtualDevice:
 
     def key(self, code, down):
         self.emit(EV_KEY, code, 1 if down else 0)
+        self.emit(EV_SYN, 0, 0)
+
+    def wheel(self, notches):
+        self.emit(EV_REL, 8, notches)
         self.emit(EV_SYN, 0, 0)
 
     def close(self):
@@ -1271,6 +1303,45 @@ def shortcuts_file():
     return os.path.join(ROOT, 'raccourcis-jeu.json')
 
 
+def profile_file(name='SC-Panel'):
+    # Profil de contrôle importable : depuis la 5.0, le jeu ignore actionmaps.xml au démarrage (vérifié sur le
+    # PTU le 8 déc. 2026). Le profil se charge jeu lancé par la console : pp_rebindkeys <nom>.
+    if not LOG_PATH:
+        return None
+    if DRY_RUN:
+        return os.path.join(PERSO, name + '-simulation.xml')
+    return os.path.join(os.path.dirname(LOG_PATH), 'user', 'client', '0', 'controls', 'mappings', name + '.xml')
+
+
+def profile_only():
+    # Version 5 et plus : on n'écrit plus actionmaps.xml, seul le profil compte.
+    try:
+        return int((S.get('gameVersion') or '').split('.')[0]) >= 5
+    except ValueError:
+        return False
+
+
+def live_actionmaps():
+    # Fichier de touches du LIVE, lu seulement, jamais modifié.
+    if not LOG_PATH:
+        return None
+    channel_dir = os.path.dirname(LOG_PATH)
+    return os.path.join(os.path.dirname(channel_dir), 'LIVE', 'user', 'client', '0', 'Profiles', 'default', 'actionmaps.xml')
+
+
+def to_profile(text, name='SC-Panel', description='Touches de SC Panel et reglages du joueur'):
+    p, e = text.find('<ActionProfiles'), text.rfind('</ActionProfiles>')
+    if p >= 0 and e > p:
+        inner = text[text.index('>', p) + 1:e]
+    else:
+        a = text.index('>', text.index('<ActionMaps'))
+        inner = text[a + 1:text.rindex('</ActionMaps>')]
+    return ('<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="%s">\n' % name
+            + ' <CustomisationUIHeader label="%s" description="%s" image="">\n' % (name, description)
+            + '  <devices>\n   <keyboard instance="1"/>\n   <mouse instance="1"/>\n  </devices>\n </CustomisationUIHeader>\n'
+            + inner.strip('\r\n') + '\n</ActionMaps>\n')
+
+
 def user_actionmaps():
     if not LOG_PATH:
         return None
@@ -1294,7 +1365,9 @@ def game_running():
     return False
 
 
-BACKUP_DIR = os.path.join(PERSO, 'sauvegardes')
+def backup_dir():
+    # Simulation : sauvegardes à part, pour qu'un « Restaurer » en vrai ne remette jamais une copie de test.
+    return os.path.join(PERSO, 'sauvegardes-simulation' if DRY_RUN else 'sauvegardes')
 
 
 # --- HTTP -------------------------------------------------------------------------------
@@ -1338,6 +1411,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(shortcuts_file(), 'application/json; charset=utf-8')
         if path == '/actionmaps.xml':
             return self.send_file(user_actionmaps(), 'application/xml; charset=utf-8')
+        if path == '/profil-sc-panel.xml':
+            return self.send_file(profile_file(), 'application/xml; charset=utf-8')
         self.reply(404, 'introuvable')
 
     def do_POST(self):
@@ -1366,13 +1441,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.write_binds(q, body)
         if path == '/api/binds/restore':
             return self.restore_binds()
+        if path == '/api/binds/live-copy':
+            return self.live_copy()
+        if path == '/api/binds/loaded':
+            name = q.get('nom', '')
+            if not re.match(r'^[A-Za-z0-9_\-]{1,40}$', name):
+                return self.reply(400, 'nom invalide')
+            n = 0
+            try:
+                with open(LOG_PATH, encoding='utf-8', errors='replace') as f:
+                    needle = ('/' + name + '.xml loaded').lower()
+                    n = sum(1 for line in f if needle in line.lower())
+            except (OSError, TypeError):
+                pass
+            return self.reply(200, json.dumps({'chargements': n}), 'application/json; charset=utf-8')
         if path != '/api/key':
             return self.reply(404, 'introuvable')
+        action = q.get('a')
+        if action == 'chat':
+            return self.reply(501, 'messages rapides indisponibles sous Linux pour le moment')
+        if action == 'console':
+            # Saisie Unicode impossible de façon fiable par uinput : le panneau affiche la commande à taper.
+            return self.reply(501, 'sous Linux, tape la commande dans la console du jeu')
+        if action == 'wheel':
+            # n crans de molette (-10..10), avec des touches tenues facultatives (ex. lalt).
+            try:
+                n = max(-10, min(10, int(q.get('n', '1'))))
+            except ValueError:
+                n = 1
+            mods = None
+            if q.get('k'):
+                mods, error = parse_combo(q['k'])
+                if mods is None:
+                    return self.reply(400, error)
+            if n:
+                def run_wheel():
+                    held = '+'.join(mods) if mods else None
+                    if mods:
+                        down(held, mods)
+                    if DRY_RUN:
+                        log('molette %+d' % n)
+                    elif POINTER:
+                        POINTER.wheel(n)
+                    if mods:
+                        up(held, mods)
+                threading.Thread(target=run_wheel, daemon=True).start()
+            return self.reply(200, 'ok')
         keys, error = parse_combo(q.get('k', ''))
         if keys is None:
             return self.reply(400, error)
         combo = '+'.join(keys)
-        action = q.get('a')
 
         def ms(name, fallback, high):
             try:
@@ -1409,32 +1527,66 @@ class Handler(BaseHTTPRequestHandler):
         target = user_actionmaps()
         if not target:
             return self.reply(404, 'Game.log introuvable : dossier du jeu inconnu')
-        if game_running():
-            return self.reply(409, 'Star Citizen est lance : ferme le jeu, puis recommence (il reecrit ce fichier en quittant)')
         text = body.decode('utf-8', 'replace')
         if '<ActionMaps' not in text or '</ActionMaps>' not in text:
             return self.reply(400, 'contenu invalide')
+        # Jeu lancé : il réécrirait actionmaps.xml en quittant, on n'écrit donc que le profil, à charger en jeu.
+        running = game_running()
+        only_profile = profile_only()
         try:
             backup = None
-            if os.path.exists(target):
-                if 'taille' in q and q['taille'].isdigit() and os.path.getsize(target) != int(q['taille']):
-                    return self.reply(409, "actionmaps.xml a change depuis l'apercu : recharge la page et recommence")
-                os.makedirs(BACKUP_DIR, exist_ok=True)
-                backup = os.path.join(BACKUP_DIR, 'actionmaps-%s.xml' % time.strftime('%Y%m%d-%H%M%S'))
-                shutil.copyfile(target, backup)
-                for old in sorted(glob.glob(os.path.join(BACKUP_DIR, 'actionmaps-*.xml')), reverse=True)[20:]:
-                    os.remove(old)
-            else:
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-            tmp = target + '.sc-panel.tmp'
-            with open(tmp, 'wb') as f:
-                f.write(text.encode('utf-8'))
-            os.replace(tmp, target)
-            log('raccourcis ecrits dans actionmaps.xml' + (' (sauvegarde %s)' % os.path.basename(backup) if backup else ''))
-            self.reply(200, json.dumps({'ok': True, 'sauvegarde': os.path.basename(backup) if backup else None}),
+            if not running and not only_profile:
+                if os.path.exists(target):
+                    if 'taille' in q and q['taille'].isdigit() and os.path.getsize(target) != int(q['taille']):
+                        return self.reply(409, "actionmaps.xml a change depuis l'apercu : recharge la page et recommence")
+                    os.makedirs(backup_dir(), exist_ok=True)
+                    backup = os.path.join(backup_dir(), 'actionmaps-%s.xml' % time.strftime('%Y%m%d-%H%M%S'))
+                    shutil.copyfile(target, backup)
+                    for old in sorted(glob.glob(os.path.join(backup_dir(), 'actionmaps-*.xml')), reverse=True)[20:]:
+                        os.remove(old)
+                else:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                tmp = target + '.sc-panel.tmp'
+                with open(tmp, 'wb') as f:
+                    f.write(text.encode('utf-8'))
+                os.replace(tmp, target)
+            profile, profile_error = profile_file(), None
+            try:
+                os.makedirs(os.path.dirname(profile), exist_ok=True)
+                with open(profile, 'wb') as f:
+                    f.write(to_profile(text).encode('utf-8'))
+            except (OSError, ValueError) as pe:
+                profile, profile_error = None, str(pe)
+            log(('jeu lance : profil SC-Panel ecrit %s' if running else 'raccourcis ecrits dans actionmaps.xml et le profil SC-Panel %s')
+                % (S['channel'] or '') + (' (sauvegarde %s)' % os.path.basename(backup) if backup else ''))
+            # Canal et fichiers visés, pour que le panneau dise où il a écrit (LIVE ou PTU...) et quoi faire en jeu.
+            self.reply(200, json.dumps({'ok': True, 'sauvegarde': os.path.basename(backup) if backup else None,
+                                        'canal': S['channel'], 'version': S['gameVersion'],
+                                        'fichier': None if running or only_profile else target, 'profilSeulement': only_profile, 'profil': profile,
+                                        'erreurProfil': profile_error, 'jeuLance': running, 'simulation': DRY_RUN}),
                        'application/json; charset=utf-8')
         except OSError as e:
             self.reply(500, 'ecriture impossible : %s' % e)
+
+    def live_copy(self):
+        src = live_actionmaps()
+        if not src or not os.path.exists(src):
+            return self.reply(404, 'actionmaps.xml du LIVE introuvable')
+        try:
+            with open(src, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+            if '<ActionMaps' not in text:
+                return self.reply(400, 'actionmaps.xml du LIVE illisible')
+            dst = profile_file('SC-Panel-LIVE')
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as f:
+                f.write(to_profile(text, 'SC-Panel-LIVE', 'Copie des touches du LIVE (SC Panel)').encode('utf-8'))
+            count = text.count('<rebind ')
+            log('copie des touches du LIVE : profil SC-Panel-LIVE (%d assignations) pour %s' % (count, S.get('channel') or '?'))
+            self.reply(200, json.dumps({'ok': True, 'profil': dst, 'assignations': count, 'canal': S.get('channel'),
+                                        'source': src, 'simulation': DRY_RUN}), 'application/json; charset=utf-8')
+        except (OSError, ValueError) as e:
+            self.reply(500, 'copie impossible : %s' % e)
 
     def restore_binds(self):
         target = user_actionmaps()
@@ -1442,7 +1594,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, 'Game.log introuvable : dossier du jeu inconnu')
         if game_running():
             return self.reply(409, 'Star Citizen est lance : ferme le jeu, puis recommence')
-        backups = sorted(glob.glob(os.path.join(BACKUP_DIR, 'actionmaps-*.xml')), reverse=True)
+        backups = sorted(glob.glob(os.path.join(backup_dir(), 'actionmaps-*.xml')), reverse=True)
         if not backups:
             return self.reply(404, 'aucune sauvegarde')
         try:
@@ -1565,6 +1717,15 @@ def main():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     ips = ['127.0.0.1'] if args.local else local_ips() or ['127.0.0.1']
+    boot_sequence([
+        ('ALIMENTATION', 'OK', GREEN),
+        ('SERVEUR', 'PORT %d' % args.port, GREEN),
+        ('ECRAN ON', 'PORT %d' % (args.port + 1) if len(servers) > 1 else 'INDISPONIBLE', GREEN if len(servers) > 1 else AMBER),
+        ('JOURNAL DU JEU', ', '.join(os.path.basename(os.path.dirname(p)) for p in LOG_CANDIDATES) if LOG_CANDIDATES else 'INTROUVABLE',
+         RESET if LOG_CANDIDATES else AMBER),
+        ('ENVOI DES TOUCHES', 'SIMULATION' if DRY_RUN else 'ACTIF', AMBER if DRY_RUN else GREEN),
+        ('VERSION', version, RESET),
+    ])
     print()
     print('  %sSC PANEL%s %s · serveur Linux' % (CYAN, RESET, version))
     if DRY_RUN:

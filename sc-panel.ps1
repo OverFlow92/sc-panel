@@ -240,6 +240,82 @@ if ([ScPanel]::EnableAnsi()) {
         # Fenetre trop basse : on laisse tout defiler normalement.
         if ($height -gt $script:logTop + 2) { [Console]::Write("$E[$($script:logTop);$($height)r$E[$($script:logTop);1H") }
     }
+    # Sequence de demarrage facon diagnostic de vaisseau (~1,5 s), avant l'en-tete habituel.
+    # Une touche la passe ; SC_PANEL_NO_ANIM=1 la desactive.
+    function Paint-Row([string]$row, [double]$k) {
+        $out = '    '
+        for ($i = 0; $i -lt $row.Length; $i++) {
+            $ch = [string]$row[$i]
+            if ($ch -eq ' ') { $out += ' '; continue }
+            $col = Mix $c1 $c2 ($i / [double]$width)
+            if ($ch -ne '#') { $col = @(($col[0] * .45), ($col[1] * .45), ($col[2] * .55)) }
+            $out += (Rgb ([int]($col[0] * $k)) ([int]($col[1] * $k)) ([int]($col[2] * $k))) + $glyph[$ch]
+        }
+        $out + $R
+    }
+    function Show-Boot {
+        if ($env:SC_PANEL_NO_ANIM) { return }
+        $script:bootSkip = $false
+        function Pause-Boot([int]$ms) {
+            if ($script:bootSkip) { return }
+            try {
+                if ([Console]::KeyAvailable) {
+                    while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+                    $script:bootSkip = $true; return
+                }
+            } catch { }
+            Start-Sleep -Milliseconds $ms
+        }
+        $ok = Rgb 69 223 138; $warn = Rgb 245 181 60
+        $seg = [string][char]0x25A0; $dot = [string][char]0x00B7
+        try {
+            [Console]::Write("$E[?25l$E[2J$E[3J$E[H")
+            Write-Host ''
+            Write-Host ''
+            # Logo : chaque ligne s'allume en sourdine puis en pleine couleur (balayage de haut en bas).
+            foreach ($row in $rows) {
+                [Console]::Write((Paint-Row $row .3))
+                Pause-Boot 25
+                [Console]::Write("`r" + (Paint-Row $row 1) + "`n")
+            }
+            Write-Host ''
+            # Controles reels du serveur.
+            $checks = @(
+                @('ALIMENTATION', 'OK', $ok),
+                @('SERVEUR', "PORT $Port", $ok),
+                @('ECRAN ON', $(if ($httpsError) { 'INDISPONIBLE' } else { "PORT $httpsPort" }), $(if ($httpsError) { $warn } else { $ok })),
+                @('JOURNAL DU JEU', $(if ($GameLog) { $logLabel } else { 'INTROUVABLE' }), $(if ($GameLog) { $txt } else { $warn })),
+                @('ENVOI DES TOUCHES', $(if ($DryRun) { 'SIMULATION' } else { 'ACTIF' }), $(if ($DryRun) { $warn } else { $ok })),
+                @('VERSION', $version, $txt)
+            )
+            foreach ($c in $checks) {
+                [Console]::Write('    ' + $txt + $c[0].PadRight(18))
+                Pause-Boot 20
+                [Console]::Write($dim + ($dot * 16) + ' ')
+                Pause-Boot 35
+                [Console]::Write($c[2] + $c[1] + $R + "`n")
+            }
+            Write-Host ''
+            # Barre segmentee qui se remplit.
+            [Console]::Write('    ' + $dim + (($seg + ' ') * 24).TrimEnd() + $R + "`r    " + $acc)
+            for ($i = 0; $i -lt 24; $i++) { [Console]::Write($seg + ' '); Pause-Boot 15 }
+            [Console]::Write($R + "`n`n")
+            # Voyant final qui clignote deux fois.
+            $ready = 'SYSTEMES EN LIGNE'
+            for ($i = 0; $i -lt 2; $i++) {
+                [Console]::Write("`r    " + $acc + $ready + $R)
+                Pause-Boot 160
+                [Console]::Write("`r    " + (' ' * $ready.Length))
+                Pause-Boot 90
+            }
+            [Console]::Write("`r    " + $acc + $ready + $R)
+            Pause-Boot 300
+        } catch {
+        } finally {
+            [Console]::Write("$E[?25h")
+        }
+    }
+    Show-Boot
     Show-Header $true
     Set-LogRegion
     $ansi = $true

@@ -147,6 +147,15 @@
   #catalog[hidden] { display: none; }
   #binds { position: fixed; inset: 0; z-index: 41; display: flex; flex-direction: column; background: var(--bg); }
   #binds[hidden] { display: none; }
+  #loader { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; background: rgba(0, 0, 0, .6); padding: 16px; }
+  #loader[hidden] { display: none; }
+  #loader .box { width: min(520px, 100%); display: grid; gap: 12px; padding: 18px; background: var(--panel); border: 1px solid var(--cyan); border-radius: 12px; }
+  #loader .box b { color: var(--cyan); font-size: 17px; }
+  #loader .cmd { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; font-size: 18px; padding: 10px 12px; border: 1px solid #263646; border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
+  #loader .steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
+  #loader .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  #loader .state { min-height: 1.3em; font-size: 14px; }
+  #loader .state.ok { color: var(--green, #45df8a); }
   #binds .binds-title { flex: 1; align-self: center; font-size: 16px; color: var(--cyan); }
   #binds-list { flex: 1; min-height: 0; margin: 0; padding: 0 10px 10px; list-style: none; overflow-y: auto; }
   #binds-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
@@ -302,6 +311,8 @@
     body.mfd.phone nav button.active { box-shadow: inset 0 -3px 0 var(--cyan); }
     .phone .cols.fill[data-n="2"] { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: minmax(0, 1fr); }
     .phone .cols.fill[data-n="3"], .phone .cols.fill[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: minmax(0, 1fr); }
+    /* 3 colonnes sur 2 : la dernière prend toute la largeur au lieu de laisser une moitié vide (ex. Rayon). */
+    .phone .cols.fill[data-n="3"] > .stack:nth-child(3) { grid-column: 1 / -1; }
     .phone .btn .label { hyphens: manual; }
     .phone .grid.generic { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     .phone .journal { grid-template-rows: auto minmax(0, 1fr); }
@@ -436,9 +447,106 @@
   body[data-anim="soft"] .btn.fx-hit, body[data-anim="soft"] .page.fx-in { animation: none; }
   body[data-anim="off"] .fx-ripple, body[data-anim="off"] .fx-hold, body[data-anim="off"] .page.fx-in::after { display: none; }
   body[data-anim="off"] .btn, body[data-anim="off"] .page, body[data-anim="off"] .btn.armed::before { animation: none !important; transition: none !important; }
+
+  /* Écran de démarrage (piste B, « séquence de diagnostic ») : ~3,5 s, un toucher le passe.
+     Couleur = celle choisie par le joueur (--cyan / --accent-rgb). Absent si animations désactivées. */
+  #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; cursor: pointer;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: radial-gradient(ellipse at 35% 45%, rgba(var(--accent-rgb), .07), transparent 60%), #0b1219;
+    color: #d7e3ee; font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  #boot::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(var(--accent-rgb), .04) 0 1px, transparent 1px 3px); }
+  body[data-anim="off"] #boot { display: none; }
+  #boot.bt-out { animation: bt-out .45s ease-in forwards; }
+  .bt-frame { position: relative; width: min(920px, 100%); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(18px, 3vw, 34px); }
+  .bt-frame > i { position: absolute; width: 26px; height: 26px; border: 2px solid var(--cyan); opacity: 0; animation: bt-corner .35s ease-out forwards; }
+  .bt-frame > i:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .bt-frame > i:nth-child(2) { top: 0; right: 0; border-width: 2px 2px 0 0; }
+  .bt-frame > i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+  .bt-frame > i:nth-child(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+  .bt-logo { position: relative; aspect-ratio: 1; width: min(100%, 300px); justify-self: center; }
+  .bt-logo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .bt-plate { animation: bt-holo-a 1.5s cubic-bezier(.2, .7, .2, 1) .25s both; }
+  .bt-glyph { animation: bt-holo-b 1.5s cubic-bezier(.2, .7, .2, 1) .45s both; }
+  .bt-accent { animation: bt-holo-c 1.3s cubic-bezier(.2, .7, .2, 1) .9s both; }
+  .bt-lock { position: absolute; inset: -6%; border: 2px solid var(--cyan); border-radius: 6px; opacity: 0; animation: bt-lock .6s ease-out 2.05s both; }
+  .bt-diag { display: grid; gap: 14px; }
+  .bt-name { font: 700 clamp(28px, 4.4vw, 44px)/1.05 "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .04em; opacity: 0; animation: bt-fade .4s ease-out .1s both; }
+  .bt-name span { color: var(--cyan); }
+  .bt-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: clamp(13px, 1.6vw, 15px); }
+  .bt-lines li { display: flex; gap: 8px; min-width: 0; white-space: nowrap; opacity: 0; animation: bt-fade .05s linear var(--d) both; }
+  .bt-lines li > * { min-width: 0; }
+  .bt-lb, .bt-st { flex: none; }
+  .bt-lb { overflow: hidden; width: 0; animation: bt-type .22s steps(var(--n), end) var(--d) forwards; }
+  .bt-dots { flex: 1 1 0; width: 0; overflow: hidden; color: #5d7183; }
+  .bt-diag, .bt-frame > * { min-width: 0; }
+  .bt-dots::before { content: "··································································"; }
+  .bt-st { color: #5d7183; }
+  .bt-st.ok { color: var(--cyan); }
+  .bt-st.val { color: #d7e3ee; }
+  .bt-bar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 12px; }
+  .bt-bar b { background: rgba(var(--accent-rgb), .14); animation: bt-seg .08s linear calc(.3s + var(--i) * .075s) forwards; }
+  .bt-ready { font: 600 clamp(15px, 2vw, 18px)/1 "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .14em; color: var(--cyan);
+    text-shadow: 0 0 10px rgba(var(--accent-rgb), .7); opacity: 0; animation: bt-blink .5s steps(2) 2.3s 2 both; }
+  .bt-skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); color: #5d7183; font-size: 12px; }
+
+  /* Curseur à ressort (« jog ») : plus on l'écarte du centre, plus il envoie d'appuis ou de crans de molette. */
+  .jog { grid-row: span 2; position: relative; touch-action: none; user-select: none; cursor: ns-resize;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px;
+    min-height: 0; overflow: hidden; padding: 8px 6px; border: 1px solid #263646; border-radius: 10px; background: var(--panel); }
+  .jog .jog-label { font-weight: 600; text-align: center; line-height: 1.1; }
+  .jog .jog-kind { font-size: 12px; font-weight: 600; color: var(--cyan); letter-spacing: .08em; text-transform: uppercase; }
+  .jog .jog-track { position: relative; flex: 1; width: 40px; min-height: 60px; border-radius: 20px;
+    background: linear-gradient(to bottom, rgba(var(--accent-rgb), .18), transparent 45%, transparent 55%, rgba(var(--accent-rgb), .18)); }
+  .jog .jog-track::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 1px solid rgba(var(--accent-rgb), .45); }
+  .jog .jog-knob { position: absolute; left: 3px; right: 3px; height: 28px; top: calc(50% - 14px); border-radius: 14px;
+    background: var(--cyan); box-shadow: 0 0 10px rgba(var(--accent-rgb), .6); transition: transform .18s ease-out; }
+  .jog.active .jog-knob { transition: none; }
+  .jog .jog-hint { font-size: 12px; color: var(--muted); }
+  .jog .jog-rate { font-size: 12px; color: var(--cyan); min-height: 1.2em; font-variant-numeric: tabular-nums; }
+  .jog.unbound { border-style: dashed; border-color: var(--amber); }
+  /* Téléphone : rangées basses, le curseur en prend davantage pour garder une longue course. */
+  .phone .grid:not(.split) .jog { grid-row: span 7 !important; }
+  .grid.split .jog { min-height: 160px; }
+  @keyframes bt-corner { from { opacity: 0; transform: scale(1.6); } to { opacity: .8; transform: none; } }
+  @keyframes bt-holo-a { 0% { opacity: 0; transform: translate(-14px, 6px); } 20% { opacity: .5; } 30% { opacity: .15; } 45% { opacity: .7; } 100% { opacity: 1; transform: none; } }
+  @keyframes bt-holo-b { 0% { opacity: 0; transform: translate(16px, -8px); filter: blur(3px); } 25% { opacity: .6; } 35% { opacity: .2; } 55% { opacity: .9; filter: blur(0); } 100% { opacity: 1; transform: none; } }
+  @keyframes bt-holo-c { 0% { opacity: 0; transform: translateX(-30px) scaleX(.2); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes bt-lock { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.12); } }
+  @keyframes bt-type { to { width: calc(var(--n) * 1ch); } }
+  @keyframes bt-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes bt-seg { to { background: var(--cyan); box-shadow: 0 0 6px rgba(var(--accent-rgb), .7); } }
+  @keyframes bt-blink { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+  @keyframes bt-out { to { opacity: 0; transform: scale(1.03); visibility: hidden; } }
+  @media (orientation: portrait), (max-width: 640px) {
+    .bt-frame { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .bt-logo { width: min(52vw, 220px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #boot *, #boot *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
+  }
 </style>
 </head>
 <body>
+<div id="boot" role="img" aria-label="Démarrage de SC Panel">
+  <div class="bt-frame">
+    <i></i><i></i><i></i><i></i>
+    <div class="bt-logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64" class="bt-plate"><path d="M4.75 4A1.25 1.25 0 0 1 6 2.75L58 2.75A1.25 1.25 0 0 1 59.25 4L59.25 50A1.25 1.25 0 0 1 58.884 50.884L48.884 60.884A1.25 1.25 0 0 1 48 61.25L6 61.25A1.25 1.25 0 0 1 4.75 60Z" fill="#172330" stroke="var(--cyan)" stroke-width=".6"/></svg>
+      <svg viewBox="0 0 64 64" class="bt-glyph"><path fill="#d7e3ee" d="M16 7.8H21A6.2 6.2 0 0 1 27.2 14V24A6.2 6.2 0 0 1 21 30.2H16A6.2 6.2 0 0 1 9.8 24V14A6.2 6.2 0 0 1 16 7.8ZM16 12.2A1.8 1.8 0 0 0 14.2 14V24A1.8 1.8 0 0 0 16 25.8H21A1.8 1.8 0 0 0 22.8 24V14A1.8 1.8 0 0 0 21 12.2ZM29.8 7.8L34.2 7.8L34.2 30.2L29.8 30.2ZM29.8 7.8L46.7 7.8L46.7 12.2L29.8 12.2ZM15.5 32.8H21.5A5.7 5.7 0 0 1 27.2 38.5V41A5.7 5.7 0 0 1 21.5 46.7H15.5A5.7 5.7 0 0 1 9.8 41V38.5A5.7 5.7 0 0 1 15.5 32.8ZM15.5 37.2A1.3 1.3 0 0 0 14.2 38.5V41A1.3 1.3 0 0 0 15.5 42.3H21.5A1.3 1.3 0 0 0 22.8 41V38.5A1.3 1.3 0 0 0 21.5 37.2ZM22.8 36.8L27.2 36.8L27.2 55.2L22.8 55.2ZM10.8 50.8L27.2 50.8L27.2 55.2L10.8 55.2ZM29.8 32.8L47.2 32.8L47.2 37.2L29.8 37.2ZM42.8 32.8L47.2 32.8L47.2 46.2L42.8 46.2ZM29.8 41.8L47.2 41.8L47.2 46.2L29.8 46.2ZM29.8 41.8L34.2 41.8L34.2 55.2L29.8 55.2ZM29.8 50.8L47.7 50.8L47.7 55.2L29.8 55.2Z"/></svg>
+      <svg viewBox="0 0 64 64" class="bt-accent"><path d="M29.8 16.8L43.2 16.8L43.2 21.2L29.8 21.2Z" fill="var(--cyan)"/></svg>
+      <div class="bt-lock"></div>
+    </div>
+    <div class="bt-diag">
+      <div class="bt-name">SC <span>PANEL</span></div>
+      <ul class="bt-lines" id="bt-lines"></ul>
+      <div class="bt-bar" id="bt-bar"></div>
+      <div class="bt-ready">SYSTÈMES EN LIGNE</div>
+    </div>
+  </div>
+  <div class="bt-skip">Toucher pour passer</div>
+</div>
 <header>
   <span class="brand" id="title">SC PANEL</span>
   <nav id="tabs"></nav>
@@ -447,6 +555,7 @@
     <button id="summary" title="Afficher le détail">Connexion…</button>
     <button class="tool" id="auto" title="Changer d'onglet en montant ou en descendant du vaisseau" hidden>Auto</button>
     <button class="tool override" id="override" title="Afficher tous les onglets (Minage, Recyclage...), même masqués" hidden><span class="full">Override command</span><span class="short">Override</span></button>
+    <button class="tool" id="live-load" title="Charger mes touches du LIVE dans le jeu (copie, l'original n'est jamais modifié)">⟲ LIVE</button>
     <button class="tool" id="modules" title="Onglets facultatifs et couleurs">⚙&#xFE0E;</button>
     <button class="tool" id="reset" title="Éteindre tous les voyants">↺</button>
     <button class="tool" id="awake" title="Garder l'écran allumé">☀&#xFE0E;</button>
@@ -476,6 +585,20 @@
   <div class="binds-actions">
     <button class="tool" id="binds-restore" title="Remettre actionmaps.xml tel qu'il était avant la dernière écriture">Restaurer la sauvegarde</button>
     <button class="tool active" id="binds-write">Écrire dans le jeu</button>
+  </div>
+</div>
+<div id="loader" hidden>
+  <div class="box">
+    <b id="loader-title">Charger un profil de touches</b>
+    <div id="loader-info"></div>
+    <div class="cmd" id="loader-cmd"></div>
+    <ol class="steps"><li>Dans le jeu, ouvre la console (touche ²).</li><li>Tape la commande ci-dessus, puis Entrée, et referme la console.</li></ol>
+    <div class="state" id="loader-state"></div>
+    <div class="row">
+      <button class="tool" id="loader-close">Fermer</button>
+      <button class="tool" id="loader-copy">Copier la commande</button>
+      <button class="tool active" id="loader-send" title="Le jeu doit être au premier plan sur le PC">Envoyer au jeu</button>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -541,13 +664,13 @@ function askToken() {
 }
 
 let toastTimer;
-function toast(text, kind = 'error') {
+function toast(text, kind = 'error', ms = 2500) {
   const el = document.getElementById('toast');
   el.textContent = text;
   el.classList.toggle('info', kind === 'info');
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 // Interrogation de l'état du jeu, qui sert aussi de battement : le serveur relâche tout
@@ -595,11 +718,14 @@ function ago(at, now) {
 const THEMES = {
   RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d',
   MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f',
+  // Vert phosphore des écrans Grey's Market (Shiv...), relevé sur une capture en jeu.
+  "Grey's": '#7ccf4f',
 };
 // Début du nom du vaisseau tel que le bandeau l'affiche ("Anvil Terrapin Medic").
 const MAKER_PREFIX = [
   ['roberts space', 'RSI'], ['rsi', 'RSI'], ['anvil', 'Anvil'], ['aegis', 'Aegis'], ['drake', 'Drake'],
   ['misc', 'MISC'], ['origin', 'Origin'], ['crusader', 'Crusader'], ['argo', 'Argo'],
+  ["grey's", "Grey's"], ['greys', "Grey's"], ['grey’s', "Grey's"],
 ];
 let themeChoice = store.get('sc-theme') || 'auto';
 let styleChoice = store.get('sc-style') || 'standard';
@@ -673,7 +799,21 @@ function watchChannel(s) {
   lastChannel = s.channel;
 }
 
+// Onglets facultatifs ouverts automatiquement par le vaisseau (layout.json "ships" : mots de son nom).
+let currentShip = '';
+const shipWords = ship => (ship || '').toLowerCase().split(/[\s_]+/).filter(Boolean);
+const shipOpens = p => Array.isArray(p.ships) && shipWords(currentShip).some(w => p.ships.includes(w));
+function shipPages(s) {
+  const ship = s.onBoard ? (s.ship || '') : '';
+  if (ship === currentShip) return;
+  const before = lastLayout ? lastLayout.pages.filter(shipOpens).map(p => p.name).join() : '';
+  currentShip = ship;
+  const after = lastLayout ? lastLayout.pages.filter(shipOpens).map(p => p.name).join() : '';
+  if (lastLayout && before !== after && !cancels.size) render(lastLayout);
+}
 function renderInfo(s) {
+  shipPages(s);
+  bootState = s;
   watchChannel(s);
   autoSwitch(s);
   themeFromState(s);
@@ -741,13 +881,31 @@ const SERVER_KEYS = new Set(('esc minus equals backspace tab lbracket rbracket e
   + 'comma period slash rshift npmultiply lalt space capslock npminus npplus npperiod npenter rctrl npdivide ralt home up pgup left '
   + 'right end down pgdn insert delete printscreen scrolllock mouse1 mouse2 mouse3').split(' '));
 // F13 à F24 : Windows sait les envoyer, mais Star Citizen les ignore (testé) ; on ne les utilise jamais.
-const keyOk = combo => combo.split('+').every(k => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k) || /^f([1-9]|1[0-2])$/.test(k));
+const WHEEL_KEYS = ['mwheel_up', 'mwheel_down', 'maxis_z'];
+const isWheel = combo => !!combo && WHEEL_KEYS.includes(combo.split('+').pop());
+const keyOk = combo => combo.split('+').every((k, i, all) => SERVER_KEYS.has(k) || /^[a-z0-9]$/.test(k) || /^np\d$/.test(k)
+  || /^f([1-9]|1[0-2])$/.test(k) || (i === all.length - 1 && WHEEL_KEYS.includes(k)));
 // Combinaisons à ne jamais envoyer (layout.json "eviter", ex. "*+f6" : prises par un autre logiciel).
 // Une action du jeu sur une telle touche bascule sur la touche de secours du bouton.
 let avoidRx = [];
 const setAvoid = list => { avoidRx = (list || []).map(p => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9+]+') + '$')); };
 const avoided = combo => avoidRx.some(r => r.test(combo));
+// Modificateurs que le jeu utilise seuls pour piloter (Maj gauche = postcombustion, Ctrl gauche = descendre,
+// Maj droite = bloquer la rotation) : une combinaison avec eux déclenche aussi la commande de pilotage.
+// On ne les garde que dans les combinaisons prévues par le jeu lui-même (ex. Maj gauche + U).
+let pilotMods = new Set(), gameCombos = new Set();
+function setPilotMods(defaults) {
+  pilotMods = new Set(); gameCombos = new Set();
+  for (const a of Object.values((defaults && defaults.actions) || {})) for (const k of a.keys) {
+    if (SC_MODS.includes(k)) pilotMods.add(k); else gameCombos.add(k);
+  }
+}
+const pilotClash = combo => { const p = combo.split('+'); return p.length > 1 && p.slice(0, -1).some(m => pilotMods.has(m)) && !gameCombos.has(combo); };
 const keyUsable = combo => keyOk(combo) && !avoided(combo);
+// Touche qui marche mais gêne (modificateur de pilotage, ou F4, la touche caméra, dans une combinaison) :
+// le panneau l'envoie tant qu'elle est assignée dans le jeu, la signale « à remplacer », et ne la choisit jamais.
+const softBad = combo => pilotClash(combo) || (combo.includes('+') && /(^|\+)f4$/.test(combo));
+const keyChoosable = combo => keyUsable(combo) && !softBad(combo);
 const SC_MODS = ['lalt', 'ralt', 'lctrl', 'rctrl', 'lshift', 'rshift'];
 const SC_ALIAS = { np_add: 'npplus', np_subtract: 'npminus', np_multiply: 'npmultiply', np_divide: 'npdivide', np_period: 'npperiod', np_enter: 'npenter', print: 'printscreen', pgdown: 'pgdn', escape: 'esc' };
 function scKey(input) {
@@ -758,6 +916,9 @@ function scKey(input) {
 }
 
 let gameDefaults = null, gameCustomXml = null;
+// Profil SC-Panel (controls/mappings) : le jeu peut garder en mémoire des touches chargées par ce profil
+// sans les recopier dans actionmaps.xml (commandes cachées). Sert de repli pour l'affichage.
+let gameProfileXml = null;
 function parseCustom(customXml) {
   const custom = {};
   if (customXml) {
@@ -778,11 +939,13 @@ function applyBinds(layout, defaults, customXml) {
   const actions = (defaults && defaults.actions) || {};
   const modes = (defaults && defaults.activationModes) || {};
   const custom = parseCustom(customXml);
+  const profile = parseCustom(gameProfileXml);
   const ids = name => name.includes('/') ? [name]
     : [...new Set([...Object.keys(custom), ...Object.keys(actions)].filter(k => k.endsWith('/' + name)))];
   const report = { withAction: 0, unbound: [], missing: [], loneMods: [] };
   for (const p of layout.pages) for (const g of p.groups) for (const def of g.buttons) {
     if (!def.action) continue;
+    if (def.fallbackKeys === undefined) def.fallbackKeys = def.keys || '';
     report.withAction++;
     if (!defaults) continue;
     const list = ids(def.action);
@@ -795,6 +958,7 @@ function applyBinds(layout, defaults, customXml) {
     if (source && source === mine && source.keys.some(loneMod)) report.loneMods.push(def.label + ' (' + prettyKeys(source.keys.find(loneMod)) + ')');
     const key = source && source.keys.find(k => keyUsable(k) && !loneMod(k));
     if (info && info.label) def.gameLabel = info.label;
+    def.hiddenAction = !!(info && info.hidden);
     // Identifiant complet de l'action, et assignation perso inutilisable à remplacer (modificateur seul, touche évitée).
     def.actionId = list.find(id => actions[id]) || list[0];
     def.badOwn = !!(mine && !mine.keys.some(k => keyUsable(k) && !loneMod(k)));
@@ -804,7 +968,17 @@ function applyBinds(layout, defaults, customXml) {
       if ((mine.mode || '').startsWith('double_tap')) def.mode = 'double';
       else if (def.mode === 'double') def.mode = 'tap';
     }
+    // Absente du fichier du jeu mais présente dans le profil SC-Panel : assignée par le profil (à charger en jeu).
+    const viaProfile = !key && list.map(id => profile[id]).filter(Boolean).flatMap(p => p.keys).find(k => keyUsable(k));
+    // « sameAxisAs » : réglage porté par un axe molette dans le jeu (ex. puissance du laser) ; un appui = un cran
+    // dans le sens « axisSign ». Évite d'assigner une touche à une action que la molette fait déjà.
+    if (!key && def.sameAxisAs && defaults) {
+      const src = custom[def.sameAxisAs] || actions[def.sameAxisAs];
+      const ax = src && src.keys.find(k => isWheel(k));
+      if (ax) { def.keys = ax; def.wheelSign = def.axisSign || 1; continue; }
+    }
     if (key) def.keys = key;
+    else if (viaProfile) { def.keys = viaProfile; def.viaProfile = true; }
     else if (def.keys) { def.unbound = true; report.unbound.push(def.label); }
     else { def.missing = true; report.missing.push(def.label); }
     // Type d'appui attendu par le jeu, sauf si layout.json en impose un.
@@ -830,8 +1004,114 @@ const ARROWS = {
 };
 const svg = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 
+// Curseur à ressort : { "jog": { "up": "<action>", "down": "<action>" } } envoie les touches de ces actions
+// (celles du jeu, sinon celles des boutons + et − du panneau) ; { "jog": { "wheel": true, "mods": "lalt" } }
+// envoie de vrais crans de molette. Léger écart : réglage fin ; bout de course : rapide. Un toucher bref = un cran.
+const JOG_MIN = 3, JOG_MAX = 20, JOG_DEAD = 0.12;
+function jogKeys(action) {
+  if (!action || !lastLayout) return null;
+  for (const p of lastLayout.pages) for (const g of p.groups) for (const b of g.buttons)
+    if (b.action === action && b.keys && !b.missing && !b.unbound) return b.keys;
+  return null;
+}
+function makeJog(def) {
+  const j = def.jog;
+  const el = node('div', 'jog');
+  el.style.gridRow = `span ${def.rows || 2}`;
+  const label = node('div', 'jog-label', def.label);
+  const kind = node('div', 'jog-kind', j.wheel ? '◎ molette' : '⌨ touches');
+  const hintUp = node('div', 'jog-hint', '▲ +');
+  const track = node('div', 'jog-track');
+  const knob = node('div', 'jog-knob');
+  track.append(knob);
+  const hintDown = node('div', 'jog-hint', '▼ −');
+  const rate = node('div', 'jog-rate');
+  el.append(label, kind, hintUp, track, hintDown, rate);
+  const up = j.wheel ? null : jogKeys(j.up), down = j.wheel ? null : jogKeys(j.down);
+  if (!j.wheel && (!up || !down)) { el.classList.add('unbound'); rate.textContent = 'touches + / − introuvables'; return el; }
+  let defl = 0, timer = null, pointer = null;
+  const fire = () => {
+    const a = Math.abs(defl);
+    if (a < JOG_DEAD) { timer = null; return; }
+    const t = (a - JOG_DEAD) / (1 - JOG_DEAD);
+    const perSec = JOG_MIN + (JOG_MAX - JOG_MIN) * Math.pow(t, 1.5);
+    const sign = defl > 0 ? 1 : -1;
+    if (j.wheel) api('key', { a: 'wheel', n: sign, k: j.mods || '' });
+    else if (isWheel(sign > 0 ? up : down)) wheelSend(sign > 0 ? up : down, sign > 0 ? 1 : -1);
+    else api('key', { a: 'press', k: sign > 0 ? up : down, ms: 30 });
+    if (navigator.vibrate) try { navigator.vibrate(4); } catch (e) {}
+    rate.textContent = (sign > 0 ? '+' : '−') + Math.round(perSec) + '/s';
+    timer = setTimeout(fire, 1000 / perSec);
+  };
+  const move = e => {
+    const r = track.getBoundingClientRect();
+    const half = r.height / 2;
+    defl = Math.max(-1, Math.min(1, (r.top + half - e.clientY) / half));
+    knob.style.transform = `translateY(${-defl * (half - 14)}px)`;
+    if (!timer && Math.abs(defl) >= JOG_DEAD) fire();
+  };
+  el.addEventListener('pointerdown', e => {
+    pointer = e.pointerId;
+    try { el.setPointerCapture(pointer); } catch (err) {}
+    el.classList.add('active');
+    move(e);
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === pointer) move(e); });
+  const stop = e => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    defl = 0;
+    clearTimeout(timer); timer = null;
+    el.classList.remove('active');
+    knob.style.transform = '';
+    rate.textContent = '';
+  };
+  el.addEventListener('pointerup', stop);
+  el.addEventListener('pointercancel', stop);
+  return el;
+}
+
+// Action assignée à la molette dans le jeu (molette haut/bas, ou axe molette) : un appui = un cran.
+function wheelSend(combo, sign) {
+  const parts = combo.split('+');
+  const last = parts.pop();
+  const n = last === 'mwheel_down' ? -sign : sign;
+  api('key', { a: 'wheel', n, k: parts.join('+') });
+}
+function makeWheel(def) {
+  const el = node('button', 'btn ' + (def.color || ''));
+  const mods = def.keys.split('+').slice(0, -1).join('+');
+  const up = (def.wheelSign || 1) * (def.keys.endsWith('mwheel_down') ? -1 : 1) > 0;
+  el.append(node('span', 'label', def.label), node('span', 'keys', (mods ? prettyKeys(mods) + ' + ' : '') + 'molette ' + (up ? '▲' : '▼')));
+  if (def.gameLabel) el.title = def.gameLabel + ' : molette, un appui = un cran';
+  el.addEventListener('click', () => {
+    wheelSend(def.keys, def.wheelSign || 1);
+    el.classList.add('pressed');
+    setTimeout(() => el.classList.remove('pressed'), 150);
+  });
+  return el;
+}
+
+// Message rapide : { "label": "o7", "chat": "o7" } ouvre le chat du jeu, tape le texte et l'envoie.
+// Le jeu doit être au premier plan sur le PC. Messages modifiables dans perso/layout.json.
+function makeChat(def) {
+  const el = node('button', 'btn chat');
+  el.append(node('span', 'label', def.label), node('span', 'keys', '💬 ' + def.chat));
+  el.title = 'Envoie dans le chat : ' + def.chat;
+  el.addEventListener('click', () => {
+    api('key', { a: 'chat', s: def.chat });
+    el.classList.add('pressed');
+    setTimeout(() => el.classList.remove('pressed'), 250);
+    toast('Message envoyé : ' + def.chat, 'info');
+  });
+  return el;
+}
+
 // opts (téléphone) : label ou icon à la place du nom, big, color, onFire appelé à l'envoi.
 function makeButton(def, opts = {}) {
+  if (def.jog) return makeJog(def);
+  if (isWheel(def.keys)) return makeWheel(def);
+  if (def.chat) return makeChat(def);
   const mode = def.mode || 'momentary';
   const el = document.createElement('button');
   el.className = 'btn ' + (opts.color !== undefined ? opts.color : def.color || '') + (opts.big ? ' big' : '');
@@ -851,9 +1131,12 @@ function makeButton(def, opts = {}) {
   const keys = document.createElement('span');
   keys.className = 'keys';
   const suffix = { long: ` · maintien ${(def.ms || 800) / 1000} s`, double: ' × 2' }[mode] || '';
-  keys.textContent = def.missing ? 'non assigné dans le jeu' : prettyKeys(def.keys) + suffix + (def.unbound ? ' · à assigner' : '');
+  keys.textContent = def.missing ? 'non assigné dans le jeu' : prettyKeys(def.keys) + suffix + (def.unbound ? ' · à assigner' : def.replaceSoon ? ' · à remplacer' : def.viaProfile ? (def.hiddenAction ? ' · profil, à recharger' : ' · profil') : '');
   if (def.unbound || def.missing) el.classList.add('unbound');
-  if (def.gameLabel) el.title = def.gameLabel + (def.unbound || def.missing ? ' : à assigner dans les options du jeu' : '');
+  if (def.gameLabel) el.title = def.gameLabel + (def.unbound || def.missing ? ' : à assigner dans les options du jeu'
+    : def.replaceSoon ? ' : marche, mais gêne le pilotage ou la caméra ; « Écrire les raccourcis dans le jeu » la remplacera'
+    : def.viaProfile && def.hiddenAction ? ' : commande cachée, le jeu ne la garde pas d\'une session à l\'autre : recharge le profil SC-Panel (console : pp_rebindkeys SC-Panel) à chaque lancement'
+    : def.viaProfile ? ' : touche du profil SC-Panel (si elle ne répond pas : console du jeu, pp_rebindkeys SC-Panel)' : '');
   // "tap": true sur un bouton toggle : appui bref (le jeu attend un relâchement en moins de 0,25 s), voyant conservé.
   const brief = mode === 'tap' || (mode === 'toggle' && def.tap === true);
   // Ces modes envoient une séquence complète au premier contact, quelle que soit la durée de l'appui.
@@ -969,24 +1252,53 @@ const toScInput = combo => 'kb1_' + combo.split('+').map(k => SC_OUT[k] || k.rep
 let bindsPlan = null;
 let baseLayout = null;
 
+// Attribution des touches (déterministe) :
+// - le fichier du joueur fait foi : une action qui a déjà une touche (clavier, clic, molette) n'est jamais modifiée,
+//   une action que le joueur a volontairement vidée non plus ;
+// - une action sans touche reçoit la première combinaison Alt ou Alt Gr libre partout (touches par défaut du jeu
+//   et du joueur, tous contextes), hors F4 / F6 / F11 et touches évitées, et non utilisée par un autre bouton ;
+// - deux boutons qui partagent une touche dans layout.json (appui bref / long, simple / double) la partagent encore.
+const FREE_KEYS = ['f1', 'f2', 'f3', 'f5', 'f7', 'f8', 'f9', 'f10', 'f12', 'insert', 'home', 'end', 'pgup', 'pgdn',
+  'np1', 'np2', 'np3', 'np4', 'np5', 'np6', 'np7', 'np8', 'np9', 'np0', 'npplus', 'npminus', 'npmultiply', 'npdivide',
+  'npperiod', 'npenter', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+const FREE_POOL = ['ralt', 'lalt'].flatMap(m => FREE_KEYS.map(k => m + '+' + k));
 function planBinds() {
   const actions = (gameDefaults && gameDefaults.actions) || {};
   const custom = parseCustom(gameCustomXml);
-  // Une même touche peut servir deux fois : un appui simple et un double appui (emotes).
   const taken = new Map();
   const slot = (k, dbl) => k + (dbl ? '/double' : '');
   for (const [id, a] of Object.entries(actions)) for (const k of a.keys) if (!custom[id]) taken.set(slot(k, (a.mode || '').startsWith('double_tap')), id);
   for (const [id, c] of Object.entries(custom)) for (const k of c.keys) taken.set(slot(k, (c.mode || '').startsWith('double_tap')), id);
+  const buttons = [...lastLayout.pages, ...favoritesPage()].flatMap(p => p.groups.flatMap(g => g.buttons));
+  // Touches que les boutons envoient déjà : une nouvelle touche ne doit pas les doubler.
+  const panelKeys = new Set(buttons.filter(b => !b.unbound && !b.viaProfile).map(b => b.keys).filter(Boolean));
+  const free = (dbl, used) => FREE_POOL.find(k => keyChoosable(k) && !taken.has(slot(k, false)) && !taken.has(slot(k, true)) && !panelKeys.has(k) && !used.has(k));
+  const pairs = new Map();   // touche de layout.json -> touche attribuée, pour les paires bref/long et simple/double
   const seen = new Set();
   const plan = [];
-  for (const p of [...lastLayout.pages, ...favoritesPage()]) for (const g of p.groups) for (const b of g.buttons) {
-    if (!b.action || !b.actionId || !b.unbound || !b.keys || seen.has(b.actionId)) continue;
+  for (const b of buttons) {
+    if (!b.action || !b.actionId || seen.has(b.actionId)) continue;
+    if (!(b.unbound || b.viaProfile)) continue;
     seen.add(b.actionId);
     const [map, name] = b.actionId.split('/');
     const dbl = b.mode === 'double';
-    const other = taken.get(slot(b.keys, dbl));
-    const skip = !keyUsable(b.keys) ? 'touche inutilisable' : other && other !== b.actionId ? 'déjà prise par ' + other.split('/').pop() : '';
-    plan.push({ id: b.actionId, map, name, key: b.keys, dbl, label: b.gameLabel || b.label, replace: b.badOwn, blank: b.blankOwn, skip });
+    const label = b.gameLabel || b.label;
+    if (b.blankOwn) { plan.push({ id: b.actionId, map, name, key: b.keys, dbl, label, skip: 'tu l\u2019as volontairement vidée dans le jeu, je n\u2019y touche pas' }); continue; }
+    if (b.badOwn) { plan.push({ id: b.actionId, map, name, key: b.keys, dbl, label, skip: 'ta touche n\u2019est pas utilisable par le panneau, je n\u2019y touche pas' }); continue; }
+    let key = null, note = '';
+    // Touche déjà donnée par le profil SC-Panel : on la garde si elle est toujours libre et propre.
+    if (b.viaProfile && keyChoosable(b.keys) && !taken.has(slot(b.keys, dbl))) { key = b.keys; note = 'reprise du profil SC-Panel'; }
+    const pairKey = pairs.get(b.fallbackKeys);
+    if (!key && pairKey && !taken.has(slot(pairKey, dbl))) { key = pairKey; note = 'même touche que son bouton jumeau'; }
+    if (!key) { key = free(dbl, new Set(pairs.values())); note = 'touche libre Alt / Alt Gr'; }
+    if (!key) { plan.push({ id: b.actionId, map, name, key: b.keys, dbl, label, skip: 'plus aucune combinaison Alt / Alt Gr libre' }); continue; }
+    if (b.fallbackKeys && !pairs.has(b.fallbackKeys)) pairs.set(b.fallbackKeys, key);
+    taken.set(slot(key, dbl), b.actionId);
+    panelKeys.add(key);
+    // Touches souris par défaut de l'action (molette, clic) : réécrites avec la touche clavier pour ne jamais les perdre.
+    const info = actions[b.actionId];
+    const keepMouse = ((info && info.keys) || []).filter(k => /^(mouse\d|mwheel_up|mwheel_down|maxis_[xyz])$/.test(k));
+    plan.push({ id: b.actionId, map, name, key, dbl, label, skip: '', note, keepMouse, carry: !!b.viaProfile });
   }
   return plan;
 }
@@ -1017,12 +1329,19 @@ function mergeBinds(xmlText, plan) {
       action.setAttribute('name', e.name);
       put(map, action, 3);
     }
-    // Seule une assignation clavier/souris inutilisable est remplacée ; manette et joystick restent.
-    for (const r of [...action.children]) if (r.tagName === 'rebind' && /^(kb|mo)\d+_/.test(r.getAttribute('input') || '')) r.remove();
+    // Seules des lignes clavier vides peuvent exister ici (action sans touche) ; souris, manette, joystick restent.
+    for (const r of [...action.children]) if (r.tagName === 'rebind' && /^kb\d+_\s*$/.test(r.getAttribute('input') || '')) r.remove();
     const rb = doc.createElement('rebind');
     rb.setAttribute('input', toScInput(e.key));
     if (e.dbl) rb.setAttribute('activationMode', 'double_tap');
     put(action, rb, 4);
+    // Touche souris par défaut (molette, clic) réécrite à côté, sauf si le joueur a déjà sa propre ligne souris.
+    const hasMouse = [...action.children].some(r => r.tagName === 'rebind' && /^mo\d+_/.test(r.getAttribute('input') || ''));
+    if (!hasMouse) for (const k of e.keepMouse || []) {
+      const mr = doc.createElement('rebind');
+      mr.setAttribute('input', 'mo1_' + k);
+      put(action, mr, 4);
+    }
   }
   return new XMLSerializer().serializeToString(doc).replace(/\n\s*\n/g, '\n');
 }
@@ -1048,17 +1367,21 @@ async function openBinds() {
     const li = node('li', e.skip ? 'skip' : '');
     const main = node('div');
     main.append(node('b', '', e.label));
-    main.append(node('small', '', e.id + (e.blank ? ' · tu l\'avais désassignée dans le jeu' : e.replace ? ' · remplace une assignation inutilisable' : '')
-      + (e.skip ? ' · ignorée : ' + e.skip : '')));
+    main.append(node('small', '', e.id + (e.blank ? ' · tu l\'avais désassignée dans le jeu' : e.replace ? ' · remplace l’ancienne touche' : '')
+      + (e.note ? ' · ' + e.note : '') + (e.keepMouse && e.keepMouse.length ? ' · garde ' + e.keepMouse.join(', ') : '') + (e.skip ? ' · ignorée : ' + e.skip : '')));
     li.append(main, node('span', 'key', prettyKeys(e.key) + (e.dbl ? ' × 2' : '')));
     list.append(li);
   }
+  const v5 = bootState && /^([5-9]|\d\d)\./.test(bootState.gameVersion || '');
+  const target = v5 ? 'Canal ' + (lastChannel || '') + ' en version ' + bootState.gameVersion + ' : le jeu ignore actionmaps.xml, '
+    + 'seul le profil SC-Panel sera écrit, à charger en jeu. '
+    : 'Fichier visé : actionmaps.xml du canal ' + (lastChannel || 'du jeu') + '. ';
   info.textContent = !plan.length ? 'Rien à écrire : tous les boutons ont déjà une touche dans le jeu.'
-    : todo.length + ' raccourci(s) à ajouter. Ferme Star Citizen avant d\'écrire : il réécrit ce fichier en quittant. '
+    : target + todo.length + ' raccourci(s) à ajouter. Un profil SC-Panel est aussi créé : il se charge jeu lancé, par la console du jeu (touche ²) : pp_rebindkeys SC-Panel. Jeu lancé, seul ce profil est écrit. '
       + 'L\'ancien fichier est sauvegardé dans perso\\sauvegardes.' + (text ? '' : ' (Aucun actionmaps.xml : il sera créé.)');
   if (!todo.length) return;
   const base = text || '<ActionMaps>\n <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">\n </ActionProfiles>\n</ActionMaps>\n';
-  bindsPlan = { xml: mergeBinds(base, plan), size: text ? size : '', count: todo.length };
+  bindsPlan = { xml: mergeBinds(base, plan), size: text ? size : '', count: todo.length, items: todo };
 }
 
 async function bindsCall(path, extra, body) {
@@ -1069,20 +1392,91 @@ async function bindsCall(path, extra, body) {
 }
 async function reloadBinds() {
   try { const r = await fetch('/actionmaps.xml', { cache: 'no-store' }); gameCustomXml = r.ok ? await r.text() : null; } catch (e) {}
+  try { const r = await fetch('/profil-sc-panel.xml', { cache: 'no-store' }); gameProfileXml = r.ok ? await r.text() : null; } catch (e) {}
   catalogEntries = null;
   if (cancels.size) releaseAll();
   const fresh = JSON.parse(JSON.stringify(baseLayout));
-  applyBinds(fresh, gameDefaults, gameCustomXml);
+  const report = applyBinds(fresh, gameDefaults, gameCustomXml);
   render(fresh);
+  return report;
 }
 document.getElementById('binds-close').addEventListener('click', () => { document.getElementById('binds').hidden = true; });
+
+// --- Charger un profil dans le jeu (pp_rebindkeys) ------------------------------
+// La commande est affichée et copiable ; « Envoyer au jeu » ouvre la console, la tape et la referme
+// (Windows). La confirmation ne vient que du Game.log : « .../Mappings/<nom>.xml loaded ».
+let loaderName = '', loaderTimer = null;
+async function profileLoads(name) {
+  try { const r = await fetch(`/api/binds/loaded?${new URLSearchParams({ t: token, nom: name })}`, { method: 'POST' }); return r.ok ? (await r.json()).chargements : -1; }
+  catch (e) { return -1; }
+}
+function openLoader(name, info) {
+  loaderName = name;
+  document.getElementById('loader-title').textContent = 'Charger le profil ' + name;
+  document.getElementById('loader-info').textContent = info || '';
+  document.getElementById('loader-cmd').textContent = 'pp_rebindkeys ' + name;
+  const st = document.getElementById('loader-state');
+  st.textContent = ''; st.className = 'state';
+  document.getElementById('loader').hidden = false;
+}
+document.getElementById('loader-close').addEventListener('click', () => { clearInterval(loaderTimer); document.getElementById('loader').hidden = true; });
+document.getElementById('loader-copy').addEventListener('click', async () => {
+  const cmd = 'pp_rebindkeys ' + loaderName;
+  try { await navigator.clipboard.writeText(cmd); toast('Commande copiée', 'info'); }
+  catch (e) { const sel = getSelection(); sel.selectAllChildren(document.getElementById('loader-cmd')); toast('Sélectionnée : copie-la à la main', 'info'); }
+});
+document.getElementById('loader-send').addEventListener('click', async () => {
+  const st = document.getElementById('loader-state');
+  const before = await profileLoads(loaderName);
+  st.className = 'state'; st.textContent = 'Envoi au jeu… (garde la fenêtre du jeu au premier plan)';
+  try {
+    const r = await fetch(`/api/key?${new URLSearchParams({ t: token, a: 'console', s: 'pp_rebindkeys ' + loaderName })}`, { method: 'POST' });
+    if (!r.ok) { st.textContent = (await r.text()) + ' : suis les deux étapes ci-dessus.'; return; }
+  } catch (e) { st.textContent = 'PC injoignable.'; return; }
+  // Attente de la ligne du Game.log, 10 s au plus.
+  let tries = 0;
+  clearInterval(loaderTimer);
+  loaderTimer = setInterval(async () => {
+    const now = await profileLoads(loaderName);
+    if (before >= 0 && now > before) { clearInterval(loaderTimer); st.className = 'state ok'; st.textContent = '✓ Le jeu confirme : profil ' + loaderName + ' chargé.'; reloadBinds(); }
+    else if (++tries >= 10) { clearInterval(loaderTimer); st.textContent = 'Pas de confirmation du jeu : vérifie que la console s\'est ouverte, sinon tape la commande à la main.'; }
+  }, 1000);
+});
+document.getElementById('live-load').addEventListener('click', async () => {
+  try {
+    const r = await fetch(`/api/binds/live-copy?${new URLSearchParams({ t: token })}`, { method: 'POST' });
+    if (!r.ok) { toast(await r.text()); return; }
+    const res = await r.json();
+    openLoader('SC-Panel-LIVE', res.assignations + ' assignations copiées depuis ton LIVE (l\'original n\'est pas modifié)'
+      + (res.canal ? ', profil prêt pour le canal ' + res.canal : '') + (res.simulation ? ' (simulation)' : '') + '.');
+  } catch (e) { toast('PC injoignable'); }
+});
 document.getElementById('binds-write').addEventListener('click', async () => {
   if (!bindsPlan) { toast('Rien à écrire', 'info'); return; }
   try {
     const res = await bindsCall('write', bindsPlan.size ? { taille: bindsPlan.size } : {}, bindsPlan.xml);
-    toast(bindsPlan.count + ' raccourci(s) écrits dans le jeu' + (res.sauvegarde ? ' · sauvegarde ' + res.sauvegarde : ''), 'info');
     document.getElementById('binds').hidden = true;
-    await reloadBinds();
+    // Relecture : on recharge le fichier du jeu et on vérifie chaque raccourci écrit.
+    const report = await reloadBinds();
+    const where = (res.canal || 'jeu') + (res.version ? ' ' + res.version : '') + (res.simulation ? ' (copie de simulation)' : '');
+    const console_ = 'console du jeu (touche ²) : pp_rebindkeys SC-Panel';
+    if (res.erreurProfil) toast('Profil SC-Panel impossible à écrire : ' + res.erreurProfil, 'error', 9000);
+    // Jeu lancé, ou version 5 (le jeu ignore actionmaps.xml) : seul le profil est écrit ; on propose de le charger.
+    if (res.jeuLance || res.profilSeulement) {
+      openLoader('SC-Panel', (res.profilSeulement ? 'Version ' + (res.version || '5') + ' : le jeu ignore actionmaps.xml, '
+        + 'seul le profil SC-Panel a été écrit.' : 'Jeu lancé : seul le profil SC-Panel a été écrit.') + ' ' + (bindsPlan.items || []).length
+        + ' touche(s) du panneau ajoutée(s) à tes réglages (' + where + ').');
+      return;
+    }
+    const custom = parseCustom(gameCustomXml);
+    const items = bindsPlan.items || [];
+    const missing = items.filter(e => !(custom[e.id] && custom[e.id].keys.includes(e.key)));
+    const left = report && report.unbound.length ? ' · encore ' + report.unbound.length + ' à assigner : ' + report.unbound.slice(0, 3).join(', ') : '';
+    if (missing.length) toast('Écrit dans ' + where + ', mais ' + missing.length + ' raccourci(s) absents à la relecture : '
+      + missing.slice(0, 3).map(e => e.label).join(', '), 'error', 9000);
+    else toast('✓ ' + items.length + '/' + items.length + ' raccourcis écrits et relus · ' + where
+      + (res.sauvegarde ? ' · sauvegarde ' + res.sauvegarde : '') + left
+      + (res.profil ? ' · si le jeu ne les prend pas : ' + console_ : ''), 'info', 15000);
   } catch (e) { toast(e.message); }
 });
 document.getElementById('binds-restore').addEventListener('click', async () => {
@@ -1258,16 +1652,27 @@ function buildColumns(p, page) {
   for (const n of numbers) {
     const stack = node('div', 'stack');
     for (const g of p.groups.filter(g => (g.column || 1) === n)) {
-      const per = g.grid || 1;
-      const cells = g.buttons.reduce((sum, b) => sum + (b.wide ? per : 1), 0);
+      // "split": true + un curseur : boutons « wide » en haut sur toute la largeur, puis les autres boutons
+      // empilés dans la colonne de gauche et le curseur sur toute la hauteur de la colonne de droite.
+      const split = g.split && g.buttons.some(b => b.jog);
+      const per = split ? 2 : g.grid || 1;
+      const tops = split ? g.buttons.filter(b => b.wide && !b.jog) : [];
+      const sides = split ? g.buttons.filter(b => !b.wide && !b.jog) : [];
+      // Un curseur occupe plusieurs rangées ("rows", 2 par défaut) : la hauteur du groupe en tient compte.
+      const cells = split ? (tops.length + sides.length) * per
+        : g.buttons.reduce((sum, b) => sum + (b.wide ? per : 1) * (b.jog ? (b.rows || 2) : 1), 0);
       const box = node('div', 'group');
       box.style.flex = String(Math.ceil(cells / per));
       box.append(node('h2', '', g.name.split(' (')[0]));
-      const grid = node('div', 'grid stretch' + (per > 1 ? ' dense' : ''));
+      const grid = node('div', 'grid stretch' + (per > 1 ? ' dense' : '') + (split ? ' split' : ''));
       grid.style.gridTemplateColumns = `repeat(${per}, minmax(0, 1fr))`;
       for (const b of g.buttons) {
         const el = makeButton(b, { big: b.big });
-        if (b.wide) el.style.gridColumn = `span ${per}`;
+        if (split) {
+          if (b.jog) { el.style.gridColumn = '2'; el.style.gridRow = `${tops.length + 1} / span ${Math.max(1, sides.length)}`; }
+          else if (b.wide) { el.style.gridColumn = '1 / span 2'; el.style.gridRow = String(tops.indexOf(b) + 1); }
+          else { el.style.gridColumn = '1'; el.style.gridRow = String(tops.length + sides.indexOf(b) + 1); }
+        } else if (b.wide) el.style.gridColumn = `span ${per}`;
         if (!b.big && b.label.length > 12) el.classList.add('long');
         grid.append(el);
       }
@@ -1341,7 +1746,7 @@ function fallbackKey(id) {
   for (const a of Object.values(actions)) a.keys.forEach(k => taken.add(k));
   for (const c of Object.values(custom)) c.keys.forEach(k => taken.add(k));
   for (const p of lastLayout.pages) for (const g of p.groups) for (const b of g.buttons) if (b.keys) taken.add(b.keys);
-  const free = FAV_POOL.find(k => !taken.has(k) && !avoided(k));
+  const free = FAV_POOL.find(k => !taken.has(k) && keyUsable(k));
   if (!free) return null;
   favKeys[id] = free;
   store.set('sc-fav-keys', JSON.stringify(favKeys));
@@ -1576,7 +1981,8 @@ function render(layout) {
 
   // Onglets facultatifs ("optional": true) : affichés seulement s'ils sont activés avec ⚙.
   // Override command : affiche tous les onglets facultatifs, en cas de bug de détection ou de raccourci.
-  const visible = [...layout.pages, ...favoritesPage()].filter(p => !p.optional || override || modules.includes(p.name));
+  // Vaisseau de minage ou de récupération : son onglet s'affiche tout seul (Override reste le recours en cas de bug).
+  const visible = [...layout.pages, ...favoritesPage()].filter(p => !p.optional || override || modules.includes(p.name) || shipOpens(p));
   const hasOptional = layout.pages.some(p => p.optional);
   const ov = document.getElementById('override');
   ov.hidden = !hasOptional;
@@ -1817,15 +2223,66 @@ function mergePerso(layout, text) {
   for (const k of ['title', 'auto', 'layerPress', 'eviter']) if (perso[k]) layout[k] = perso[k];
 }
 let appVersion = '';
+
+// Écran de démarrage : chaque ligne affiche sa valeur au moment où elle apparaît, avec les vraies données
+// (état du jeu envoyé par le serveur, raccourcis chargés, version). Rien ne bloque le panneau derrière.
+let bootState = null, bootInfo = null;
+(function boot() {
+  const el = document.getElementById('boot');
+  if (!el) return;
+  if (document.body.dataset.anim === 'off') { el.remove(); return; }
+  const fmt = n => n.toLocaleString('fr-FR');
+  const CHECKS = [
+    ['ALIMENTATION', () => ['OK', 'ok']],
+    ['LIAISON PC', () => bootState ? ['OK', 'ok'] : ['EN ATTENTE', '']],
+    ['JETON', () => bootState ? ['VALIDE', 'ok'] : ['…', '']],
+    ['CANAL', () => bootState && bootState.channel ? [bootState.channel + (bootState.gameVersion ? ' ' + bootState.gameVersion : ''), 'val'] : ['—', '']],
+    ['RACCOURCIS', () => bootInfo && bootInfo.actions ? [fmt(bootInfo.actions), 'val'] : ['MODE DÉGRADÉ', '']],
+    ['TOUCHES ÉVITÉES', () => bootInfo ? [String(bootInfo.avoid), 'val'] : ['—', '']],
+    ['PANNEAU', () => [appVersion ? 'v' + appVersion : 'OK', 'val']],
+  ];
+  const list = document.getElementById('bt-lines');
+  CHECKS.forEach(([label, value], i) => {
+    const d = .35 + i * .2;
+    const li = document.createElement('li');
+    li.style.setProperty('--d', d.toFixed(2) + 's');
+    li.style.setProperty('--n', label.length);
+    const lb = document.createElement('span'); lb.className = 'bt-lb'; lb.textContent = label;
+    const dots = document.createElement('span'); dots.className = 'bt-dots';
+    const st = document.createElement('span'); st.className = 'bt-st'; st.textContent = '…';
+    li.append(lb, dots, st);
+    list.append(li);
+    // Valeur affichée dès que la donnée est là ; sinon on réessaie jusqu'à la fin du boot, puis repli.
+    const show = last => { const [t, c] = value(last); if (!c && !last) return false; st.textContent = t; if (c) st.classList.add(c); return true; };
+    const until = performance.now() + 2700;
+    const tick = () => { if (!show(performance.now() > until)) setTimeout(tick, 120); };
+    setTimeout(tick, (d + .3) * 1000);
+  });
+  const bar = document.getElementById('bt-bar');
+  for (let i = 0; i < 24; i++) { const b = document.createElement('b'); b.style.setProperty('--i', i); bar.append(b); }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    el.classList.add('bt-out');
+    setTimeout(() => el.remove(), 500);
+  };
+  el.addEventListener('click', finish);
+  setTimeout(finish, 3500);
+})();
+
 Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-jeu.json', 'json'), optional('/actionmaps.xml', 'text'),
-  optional('/perso-layout.json', 'text'), optional('/version.txt', 'text')])
-  .then(([layout, defaults, custom, perso, version]) => {
+  optional('/perso-layout.json', 'text'), optional('/version.txt', 'text'), optional('/profil-sc-panel.xml', 'text')])
+  .then(([layout, defaults, custom, perso, version, profileXml]) => {
+    gameProfileXml = profileXml || null;
     appVersion = (version || '').trim();
     mergePerso(layout, perso);
     if (persoError) setTimeout(() => toast('perso/layout.json invalide : ' + persoError), 1500);
     gameDefaults = defaults;
     gameCustomXml = custom;
+    bootInfo = { actions: defaults && defaults.actions ? Object.keys(defaults.actions).length : 0, avoid: (layout.eviter || []).length };
     setAvoid(layout.eviter);
+    setPilotMods(defaults);
     baseLayout = JSON.parse(JSON.stringify(layout));
     const report = applyBinds(layout, defaults, custom);
     render(layout);

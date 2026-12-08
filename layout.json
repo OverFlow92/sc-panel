@@ -2,7 +2,7 @@
   "title": "SC Panel",
   "auto": { "onBoard": "Vol", "offBoard": "Emotes" },
   "layerPress": { "lead": 500, "tail": 200 },
-  "eviter": ["*+f6", "*+f11"],
+  "eviter": ["*+f6", "*+f11", "lalt+f4", "ralt+f4", "ralt+delete", "lalt+delete"],
   "pages": [
     {
       "name": "Vol",
@@ -16,7 +16,9 @@
             { "label": "Boucliers", "action": "spaceship_power/v_power_toggle_shields", "keys": "o", "mode": "toggle" },
             { "label": "Armes", "action": "spaceship_power/v_power_toggle_weapons", "keys": "p", "mode": "toggle" },
             { "label": "Phares", "action": "lights_controller/v_lights", "keys": "l", "mode": "toggle" },
-            { "label": "L.A.M.P", "action": "seat_general/v_light_amplification_toggle", "keys": "ralt+l", "mode": "toggle", "tap": true }
+            { "label": "L.A.M.P", "action": "seat_general/v_light_amplification_toggle", "keys": "ralt+l", "mode": "toggle", "tap": true },
+            { "label": "Feux de position", "action": "lights_controller/v_toggle_running_lights", "keys": "ralt+f1", "mode": "toggle" },
+            { "label": "Lumières cabine", "action": "lights_controller/v_toggle_cabin_lights", "keys": "ralt+f2", "mode": "toggle" }
           ]
         },
         {
@@ -44,7 +46,7 @@
           "buttons": [
             { "label": "mobiGlas", "action": "spaceship_hud/mobiglas", "keys": "f1" },
             { "label": "Caméra", "action": "spaceship_view/v_view_cycle_fwd", "keys": "f4", "mode": "tap" },
-            { "label": "Vision nocturne", "action": "seat_general/v_light_amplification_toggle", "keys": "ralt+l", "mode": "tap", "wide": true }
+            { "label": "Mode AR", "action": "spaceship_hud/toggle_ar_mode", "keys": "ralt+f12", "mode": "tap", "wide": true }
           ]
         },
         {
@@ -82,15 +84,15 @@
         {
           "name": "Actions", "column": 1,
           "buttons": [
-            { "label": "Réparer tout", "action": "vehicle_mfd/v_mfd_quick_action_repair_all", "keys": "rshift+f12", "color": "warn" }
+            { "label": "Réparer tout", "action": "vehicle_mfd/v_mfd_quick_action_repair_all", "keys": "lalt+insert", "color": "warn" }
           ]
         },
         {
           "name": "Afficher la vue", "column": 2, "grid": 2,
           "buttons": [
-            { "label": "État perso", "action": "vehicle_mfd/v_mfd_select_view_self_status_short", "keys": "rctrl+f4" },
+            { "label": "État perso", "action": "vehicle_mfd/v_mfd_select_view_self_status_short", "keys": "ralt+f5" },
             { "label": "État cible", "action": "vehicle_mfd/v_mfd_select_view_target_status_short", "keys": "rctrl+f5" },
-            { "label": "Scan", "action": "vehicle_mfd/v_mfd_select_view_scanning_short", "keys": "rshift+f8" },
+            { "label": "Scan", "action": "vehicle_mfd/v_mfd_select_view_scanning_short", "keys": "lalt+f8" },
             { "label": "Réseau ressources", "action": "vehicle_mfd/v_mfd_select_view_resource_network_short", "keys": "ralt+f8" },
             { "label": "Configuration", "action": "vehicle_mfd/v_mfd_select_view_configuration_short", "keys": "rctrl+f7" },
             { "label": "Communications", "action": "vehicle_mfd/v_mfd_select_view_comms_short", "keys": "rctrl+f8" },
@@ -106,8 +108,8 @@
         {
           "name": "Moteurs",
           "buttons": [
-            { "label": "Moteurs −", "action": "spaceship_power/v_engineering_assignment_engine_decrease", "keys": "lshift+f12", "mode": "tap" },
-            { "label": "Moteurs min", "action": "spaceship_power/v_engineering_assignment_engine_min", "keys": "lshift+f12", "mode": "long", "ms": 1000, "color": "warn" },
+            { "label": "Moteurs −", "action": "spaceship_power/v_engineering_assignment_engine_decrease", "keys": "lalt+f12", "mode": "tap" },
+            { "label": "Moteurs min", "action": "spaceship_power/v_engineering_assignment_engine_min", "keys": "lalt+f12", "mode": "long", "ms": 1000, "color": "warn" },
             { "label": "Moteurs +", "keys": "f6", "mode": "tap" },
             { "label": "Moteurs max", "keys": "f6", "mode": "long", "ms": 1000, "color": "accent" }
           ]
@@ -169,9 +171,9 @@
         {
           "name": "Tourelle à distance", "column": 3, "grid": 2,
           "buttons": [
-            { "label": "Tourelle 1", "action": "seat_general/v_enter_remote_turret_1", "keys": "rshift+f1" },
-            { "label": "Tourelle 2", "action": "seat_general/v_enter_remote_turret_2", "keys": "rshift+f2" },
-            { "label": "Tourelle 3", "action": "seat_general/v_enter_remote_turret_3", "keys": "rshift+f3" },
+            { "label": "Tourelle 1", "action": "seat_general/v_enter_remote_turret_1", "keys": "lalt+f1" },
+            { "label": "Tourelle 2", "action": "seat_general/v_enter_remote_turret_2", "keys": "lalt+f2" },
+            { "label": "Tourelle 3", "action": "seat_general/v_enter_remote_turret_3", "keys": "lalt+f3" },
             { "label": "Sortir", "action": "turret_movement/turret_remote_exit", "keys": "y", "mode": "tap" },
             { "label": "◀ Précédente", "action": "turret_movement/turret_remote_cycle_prev", "keys": "a", "mode": "tap" },
             { "label": "Suivante ▶", "action": "turret_movement/turret_remote_cycle_next", "keys": "d", "mode": "tap" },
@@ -247,15 +249,17 @@
     {
       "name": "Minage",
       "optional": true,
+      "ships": ["prospector", "mole", "golem", "arrastra", "orion", "roc", "roc-ds"],
       "groups": [
         {
-          "name": "Laser", "column": 1, "grid": 2,
+          "name": "Laser", "column": 1, "grid": 2, "split": true,
           "buttons": [
-            { "label": "Mode industriel", "action": "seat_general/v_cycle_industrial_mode", "keys": "m", "wide": true },
+            { "label": "Mode industriel", "action": "seat_general/v_cycle_industrial_mode", "keys": "m" },
             { "label": "Laser ON/OFF", "action": "spaceship_mining/v_toggle_mining_laser_type", "keys": "lalt+mouse1", "mode": "toggle" },
             { "label": "Tir laser", "action": "spaceship_mining/v_toggle_mining_laser_fire", "keys": "mouse1", "mode": "toggle", "tap": true, "color": "accent" },
-            { "label": "Puissance +", "action": "spaceship_mining/v_increase_mining_throttle", "keys": "rshift+f4" },
-            { "label": "Puissance −", "action": "spaceship_mining/v_decrease_mining_throttle", "keys": "rshift+f5" }
+            { "label": "Puissance +", "action": "spaceship_mining/v_increase_mining_throttle", "keys": "lalt+pgup" },
+            { "label": "Puissance −", "action": "spaceship_mining/v_decrease_mining_throttle", "sameAxisAs": "spaceship_mining/v_increase_mining_throttle", "axisSign": -1, "keys": "lalt+pgdn" },
+            { "label": "Puissance", "jog": { "wheel": true } }
           ]
         },
         {
@@ -278,6 +282,7 @@
     {
       "name": "Recyclage",
       "optional": true,
+      "ships": ["vulture", "reclaimer", "salvation", "fortune", "moth"],
       "groups": [
         {
           "name": "Têtes (tir)", "column": 1, "grid": 2,
@@ -299,13 +304,50 @@
           ]
         },
         {
-          "name": "Rayon", "column": 3, "grid": 2,
+          "name": "Rayon", "column": 3, "grid": 2, "split": true,
           "buttons": [
             { "label": "Cardan", "action": "spaceship_salvage/v_salvage_toggle_gimbal_mode", "keys": "g" },
             { "label": "Recentrer cardan", "action": "spaceship_salvage/v_salvage_reset_gimbal", "keys": "lalt+g" },
-            { "label": "Espacement +", "action": "spaceship_salvage/v_salvage_increase_beam_spacing", "keys": "lshift+f7" },
-            { "label": "Espacement −", "action": "spaceship_salvage/v_salvage_decrease_beam_spacing", "keys": "rshift+f7" },
-            { "label": "Axe du rayon", "action": "spaceship_salvage/v_salvage_toggle_beam_spacing_axis", "keys": "lalt+mouse2", "wide": true }
+            { "label": "Espacement +", "action": "spaceship_salvage/v_salvage_increase_beam_spacing", "sameAxisAs": "spaceship_salvage/v_salvage_beam_spacing_rel", "axisSign": 1, "keys": "lalt+home" },
+            { "label": "Espacement −", "action": "spaceship_salvage/v_salvage_decrease_beam_spacing", "sameAxisAs": "spaceship_salvage/v_salvage_beam_spacing_rel", "axisSign": -1, "keys": "lalt+end" },
+            { "label": "Espacement", "jog": { "wheel": true } },
+            { "label": "Axe du rayon", "action": "spaceship_salvage/v_salvage_toggle_beam_spacing_axis", "keys": "lalt+mouse2" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Outils",
+      "groups": [
+        {
+          "name": "Rayon tracteur", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Rotation (maintenir)", "action": "tractor_beam/tractor_beam_rotate", "keys": "r", "mode": "momentary", "wide": true },
+            { "label": "Lâcher l'objet", "action": "tractor_beam/tractor_beam_detach", "keys": "b", "mode": "tap" },
+            { "label": "Rotation à zéro", "action": "tractor_beam/tractor_beam_reset_rotation", "keys": "mouse3", "mode": "tap" }
+          ]
+        },
+        {
+          "name": "Messages rapides", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "o7", "chat": "o7" },
+            { "label": "Merci !", "chat": "Merci !" },
+            { "label": "J'arrive", "chat": "J'arrive !" },
+            { "label": "Bien joué", "chat": "Bien joué !" },
+            { "label": "Besoin d'aide", "chat": "Besoin d'aide à ma position, merci !", "wide": true },
+            { "label": "Hostile !", "chat": "Attention, hostile dans le secteur !", "color": "warn", "wide": true }
+          ]
+        },
+        {
+          "name": "Discussion", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "Fenêtre de discussion", "action": "default/toggle_chat", "keys": "f12", "mode": "tap", "wide": true },
+            { "label": "Messages tout faits", "action": "spaceship_hud/v_comm_open_precanned", "keys": "ralt+insert", "mode": "tap", "wide": true },
+            { "label": "Message 1", "action": "spaceship_hud/v_comm_select_precanned_1", "keys": "ralt+home", "mode": "tap" },
+            { "label": "Message 2", "action": "spaceship_hud/v_comm_select_precanned_2", "keys": "ralt+end", "mode": "tap" },
+            { "label": "Message 3", "action": "spaceship_hud/v_comm_select_precanned_3", "keys": "ralt+pgup", "mode": "tap" },
+            { "label": "Message 4", "action": "spaceship_hud/v_comm_select_precanned_4", "keys": "ralt+pgdn", "mode": "tap" },
+            { "label": "Message 5", "action": "spaceship_hud/v_comm_select_precanned_5", "keys": "ralt+f3", "mode": "tap", "wide": true }
           ]
         }
       ]
@@ -478,10 +520,10 @@
           "buttons": [
             { "label": "En avant", "action": "player_emotes/emote_cs_forward", "emoji": "⬆️", "keys": "rctrl+delete" },
             { "label": "Stop", "action": "player_emotes/emote_cs_stop", "emoji": "🛑", "keys": "rctrl+delete", "mode": "double" },
-            { "label": "À gauche", "action": "player_emotes/emote_cs_left", "emoji": "⬅️", "keys": "rshift+insert" },
-            { "label": "À droite", "action": "player_emotes/emote_cs_right", "emoji": "➡️", "keys": "rshift+insert", "mode": "double" },
-            { "label": "Oui", "action": "player_emotes/emote_cs_yes", "emoji": "✅", "keys": "rshift+delete" },
-            { "label": "Non", "action": "player_emotes/emote_cs_no", "emoji": "❌", "keys": "rshift+delete", "mode": "double" }
+            { "label": "À gauche", "action": "player_emotes/emote_cs_left", "emoji": "⬅️", "keys": "ralt+npperiod" },
+            { "label": "À droite", "action": "player_emotes/emote_cs_right", "emoji": "➡️", "keys": "ralt+npperiod", "mode": "double" },
+            { "label": "Oui", "action": "player_emotes/emote_cs_yes", "emoji": "✅", "keys": "ralt+npenter" },
+            { "label": "Non", "action": "player_emotes/emote_cs_no", "emoji": "❌", "keys": "ralt+npenter", "mode": "double" }
           ]
         }
       ]

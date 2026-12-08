@@ -171,12 +171,17 @@ Le nom d'une action et son libellé français se trouvent dans `raccourcis-jeu.j
 
 Plutôt que d'assigner à la main chaque bouton « à assigner », menu ⚙ > **Écrire les raccourcis dans le jeu…** :
 
-1. Ferme Star Citizen (il réécrit `actionmaps.xml` en quittant, ce qui effacerait l'ajout).
-2. Vérifie la liste : chaque action et la touche qui lui sera donnée. Une touche déjà prise ailleurs est ignorée.
-3. **Écrire dans le jeu** : l'ancien fichier est d'abord sauvegardé dans `perso\sauvegardes` (20 dernières), puis les touches sont ajoutées. Seules les actions sans touche utilisable sont modifiées ; manette et joystick ne sont jamais touchés.
-4. **Restaurer la sauvegarde** remet le fichier tel qu'il était avant la dernière écriture.
+1. Vérifie la liste : la fenêtre indique le canal visé (LIVE, PTU...), chaque action et la touche qui lui sera donnée. Si la touche prévue est déjà prise dans le jeu, une touche libre est choisie et signalée.
+2. **Écrire dans le jeu** :
+   - jeu fermé : l'ancien `actionmaps.xml` est sauvegardé dans `perso\sauvegardes` (20 dernières), puis les touches sont ajoutées. Le panneau relit ensuite le fichier et confirme le nombre de raccourcis bien écrits ;
+   - dans tous les cas, un **profil de contrôle** `SC-Panel.xml` est créé dans `user\client\0\controls\mappings` (tes réglages + les touches du panneau). Jeu lancé, seul ce profil est écrit.
+3. **Charger le profil en jeu** : console du jeu (touche ²), `pp_rebindkeys SC-Panel`, ou le bouton **Envoyer au jeu** de la fenêtre qui s'ouvre (Windows : il ouvre la console, tape la commande et la referme ; le panneau confirme quand le Game.log indique le chargement).
+   - **Version 5 et plus** (PTU 5.0, vérifié le 8 déc. 2026) : le jeu n'applique plus `actionmaps.xml` au démarrage, il recharge ses touches ailleurs et écrase le fichier. Le panneau n'y écrit donc plus : seul le profil compte.
+   - Les **commandes cachées** (absentes du menu du jeu, ex. Mode AR) chargées par profil ne sont pas gardées d'une session à l'autre : leurs boutons affichent « profil, à recharger ».
+   - Bouton **⟲ LIVE** du bandeau : copie tes touches du LIVE dans un profil `SC-Panel-LIVE` (l'original n'est jamais modifié), à charger de la même façon, par exemple sur le PTU.
+4. **Restaurer la sauvegarde** remet `actionmaps.xml` tel qu'il était avant la dernière écriture.
 
-En simulation (`-DryRun`), tout se passe sur une copie (`perso\actionmaps-simulation.xml`) : le vrai fichier du jeu n'est pas modifié.
+Seules les actions sans touche utilisable sont modifiées ; manette et joystick ne sont jamais touchés. En simulation (`-DryRun`), tout se passe sur des copies dans `perso` (`actionmaps-simulation.xml`, `SC-Panel-simulation.xml`, `sauvegardes-simulation`) : les vrais fichiers du jeu ne sont pas modifiés.
 
 ## Catalogue des actions et onglet Favoris
 
