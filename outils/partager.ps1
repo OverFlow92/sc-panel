@@ -22,7 +22,7 @@ function New-Archive([string]$name, [bool]$public) {
     $tmp = Join-Path $env:TEMP ('sc-panel-partage-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $dir = New-Item -ItemType Directory (Join-Path $tmp 'sc-panel')
     Get-ChildItem $src -Force |
-        Where-Object { $_.Name -notin 'perso', '.git', 'token.txt', 'cert.pfx', '__pycache__' -and $_.Extension -notin '.zip', '.tmp' } |
+        Where-Object { $_.Name -notin 'perso', '.git', 'token.txt', 'cert.pfx', '__pycache__', 'presentation', 'docs' -and $_.Extension -notin '.zip', '.tmp' } |
         Copy-Item -Destination $dir -Recurse
     if ($public) {
         foreach ($f in Get-ChildItem $dir -Filter 'raccourcis-jeu*.json') {

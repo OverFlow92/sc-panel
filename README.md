@@ -1,8 +1,29 @@
+<p align="center"><img src="docs/images/logo-sc-panel.svg" alt="SC Panel" width="96"></p>
+
 # SC Panel : un panneau tactile maison pour Star Citizen
 
 Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envoie une touche au PC, comme si tu l'avais tapée au clavier.
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
+
+**[Télécharger la dernière version](../../releases/latest)** · version 1.4.0 · Windows et Linux · licence non commerciale
+
+<p align="center">
+  <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
+  <img src="docs/images/tablette-minage-rsi.jpg" alt="Onglet Minage avec le curseur molette" width="49%">
+</p>
+<p align="center">
+  <img src="docs/images/mobile-recyclage-greys.jpg" alt="Onglet Recyclage sur téléphone" width="24%">
+  <img src="docs/images/mobile-outils-origin.jpg" alt="Onglet Outils sur téléphone" width="24%">
+  <img src="docs/images/tablette-mfd-anvil.jpg" alt="Onglet MFD en style MFD" width="49%">
+</p>
+
+En bref :
+
+- **Tes touches, pas les nôtres** : le panneau lit les raccourcis officiels du jeu et tes réglages perso. Chaque bouton envoie exactement la touche, le clic ou la molette que tu as dans le jeu.
+- **Touches manquantes ajoutées sans rien casser** : une action sans touche reçoit une combinaison Alt ou Alt Gr libre ; tes touches existantes ne sont jamais modifiées (voir « Écrire les raccourcis dans le jeu »).
+- **LIVE et PTU** : en version 5 et plus, le jeu ignore `actionmaps.xml` au démarrage ; le panneau passe alors par un profil chargé en jeu (`pp_rebindkeys`), sans redémarrer.
+- **Adapté au vaisseau** : onglets Minage et Recyclage automatiques, couleur du fabricant, curseur molette pour la puissance du laser.
 
 ## Démarrage
 
@@ -20,7 +41,7 @@ Lancer.bat -DryRun
 Conseils pour la tablette :
 
 - Ajoute la page à l'écran d'accueil (menu Partager → « Sur l'écran d'accueil ») pour l'avoir en plein écran.
-- Le bouton **☀** garde l'écran allumé tant que la page est ouverte : bleu quand le maintien est actif, orange quand il n'a pas pu démarrer. Le navigateur ne l'autorise qu'en HTTPS. Le serveur ouvre donc une seconde adresse sur le port suivant (`https://192.168.1.30:8766`) :
+- Le bouton **☀** garde l'écran allumé tant que la page est ouverte : bleu quand le maintien est actif, orange quand il n'a pas pu démarrer. Le navigateur ne l'autorise qu'en HTTPS. Le serveur ouvre donc une seconde adresse sur le port suivant (`https://192.168.1.20:8766`) :
   1. En HTTP, touche **☀** : la page bascule sur l'adresse HTTPS.
   2. Le navigateur affiche un avertissement, car le certificat est créé par le panneau lui-même (`perso/cert.pfx`). Choisis **Paramètres avancés**, puis **Continuer**. Il peut le redemander de temps en temps.
   3. Mets cette adresse en favori.
@@ -332,5 +353,9 @@ SC Panel est créé par **OverFlow92**, qui en garde la propriété. Il est diff
 - **Obligatoire** : garder la mention de licence et le nom de l'auteur dans toute copie.
 
 Les contributions sont bienvenues : chaque modification est relue par l'auteur avant d'être intégrée, et créditée dans [CONTRIBUTORS.md](CONTRIBUTORS.md). Le fonctionnement est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Soutenir le projet
+
+SC Panel est gratuit pour jouer. Si tu veux soutenir son développement : [Tipeee](https://fr.tipeee.com/overflow92) · [Twitch](https://www.twitch.tv/overflow92_tv) · [YouTube](https://www.youtube.com/@OverFlow92_TV)
 
 *SC Panel est un projet de fan, non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Cloud Imperium Games ou Roberts Space Industries. Star Citizen®, Roberts Space Industries® et Cloud Imperium® sont des marques de Cloud Imperium Rights LLC.*
