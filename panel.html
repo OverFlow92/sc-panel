@@ -311,6 +311,8 @@
   .tbadge.ok { color: var(--green); background: rgba(69, 223, 138, .12); border-color: rgba(69, 223, 138, .55); }
   .tbadge.warn { color: var(--amber); background: rgba(245, 181, 60, .14); border-color: rgba(245, 181, 60, .6); }
   .tbadge.crit { color: #fff; background: #a3261d; border-color: var(--red); }
+  .btn:not(.synced) .led.tele-only { display: none; }
+  .tbadge.txt { font-size: 13px; max-width: calc(100% - 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tbadge.off { color: #a7b8c8; background: #0c1218; border-color: #3d4f61; }
   .tbadge.fired { animation: tb-fired .5s ease-out; }
   @keyframes tb-fired { from { box-shadow: 0 0 0 6px rgba(var(--accent-rgb), .7); transform: scale(1.25); } }
@@ -1387,7 +1389,11 @@ function makeButton(def, opts = {}) {
     led.className = 'led';
     el.append(led);
     toggles.add(el);
-    if (TELE_LINKS[def.action]) { el.dataset.action = def.action; teleButtons.add(el); }
+  }
+  // Voyant aussi sur les boutons simples reliés à la télémétrie (cardans, portes…), visible seulement quand le jeu donne l'état.
+  if (TELE_LINKS[def.action]) {
+    if (mode !== 'toggle') { const led = document.createElement('span'); led.className = 'led tele-only'; el.append(led); }
+    el.dataset.action = def.action; teleButtons.add(el);
   }
   if (TELE_BADGES[def.action]) { el.dataset.badge = def.action; teleBadges.add(el); }
 
@@ -1739,7 +1745,14 @@ function releaseAll() {
 // --- Télémétrie du jeu (API gRPC locale, lue par le serveur) ------------------
 // Voyants des boutons calés sur l'état réel du vaisseau ; sans télémétrie, le voyant reste celui du panneau.
 const DEPLOYED = v => v === undefined ? null : v === 2 || v === 3;
+// Réglage IFCS (enabled / active) : null si le vaisseau ne l'a pas.
+const IFCS_ON = k => d => d.flight && d.flight.settings && d.flight.settings[k] ? !!d.flight.settings[k].active : null;
+// Réglage d'armement : le bloc armes n'arrive que dans certains messages (gardé 15 s par teleFresh).
+const WPN_SET = k => (d, all) => all && all.weapons && all.weapons.settings ? !!all.weapons.settings[k] : null;
+// Moteur quantique en ligne : le voyant QDRV s'allume (normal ou alerte), éteint sinon.
+const QT_ON = ship => { const q = (ship.annunciators || {}).qdrv; return q === 1 || q >= 3; };
 const TELE_LINKS = {
+  'spaceship_movement/v_master_mode_cycle_long': d => d.annunciators ? QT_ON(d) : null,
   // Le jeu n'envoie plus le bloc « power » quand tout est coupé : absent veut dire éteint.
   'spaceship_power/v_power_toggle': d => !!(d.power || {}).powerplants,
   'spaceship_power/v_power_toggle_thrusters': d => !!(d.power || {}).engines,
@@ -1750,6 +1763,25 @@ const TELE_LINKS = {
   'spaceship_movement/v_vtol_toggle': d => d.flight && d.flight.state ? DEPLOYED(d.flight.state.vtol) : null,
   'spaceship_movement/v_transform_cycle': d => d.flight && d.flight.state ? DEPLOYED(d.flight.state.transformation) : null,
   'lights_controller/v_lights': d => !!d.lights_enabled,
+  // Portes : un seul état pour tout le vaisseau (1 ouvert / 2 fermé, 1 déverrouillé / 2 verrouillé) ; absent si le vaisseau n'en a pas.
+  'spaceship_general/v_toggle_all_doors': d => d.doors && d.doors.open_state ? d.doors.open_state === 1 : null,
+  'spaceship_general/v_toggle_all_doorlocks': d => d.doors && d.doors.lock_state ? d.doors.lock_state === 2 : null,
+  'spaceship_movement/v_ifcs_toggle_gforce_safety': IFCS_ON('ifcs_g_safe'),
+  'spaceship_movement/v_ifcs_toggle_esp': IFCS_ON('ifcs_esp'),
+  'spaceship_movement/v_ifcs_speed_limiter_toggle': IFCS_ON('ifcs_speed_limiter'),
+  'spaceship_movement/v_ifcs_proximity_assist_toggle': IFCS_ON('ifcs_proximity_assist'),
+  'spaceship_movement/v_ifcs_gravity_compensation_toggle': IFCS_ON('ifcs_gravity_compensation'),
+  'seat_general/v_light_amplification_toggle': d => d.flight && d.flight.settings ? !!d.flight.settings.flight_light_amplification : null,
+  'spaceship_weapons/v_weapon_gimbals_state_toggle': WPN_SET('gimbals_locked'),
+  'spaceship_weapons/v_weapon_staggered_fire_toggle': WPN_SET('staggered_fire'),
+};
+// État des portes pour le Cockpit et les Voyants : [texte, état] ou null.
+const doorInfo = ship => {
+  const dr = ship.doors;
+  if (!dr || !(dr.open_state || dr.lock_state)) return null;
+  const open = dr.open_state === 1, locked = dr.lock_state === 2;
+  return { text: (open ? 'PORTES OUVERTES' : dr.open_state === 2 ? 'PORTES FERMÉES' : 'PORTES') + (locked ? ' · VERR.' : dr.lock_state === 1 ? ' · DÉVERR.' : ''),
+    open, locked };
 };
 const teleButtons = new Set();
 // Compteurs sur les boutons. Le jeu ne donne pas la capacité des leurres : on prend le plus haut stock vu depuis le lancement.
@@ -1761,7 +1793,30 @@ const cmAmount = (d, type) => {
   cmMax[type] = Math.max(cmMax[type] || 0, n);
   return { text: String(n), cls: n === 0 ? 'crit' : cmMax[type] >= 4 && n <= cmMax[type] * 0.25 ? 'warn' : 'info', value: n };
 };
+const presetBadge = d => {
+  const w = d.weapons;
+  if (!w || !(w.preset_name || w.preset_index !== undefined)) return null;
+  return { text: w.preset_name || 'P' + ((w.preset_index || 0) + 1), cls: 'info txt' };
+};
+const masterBadge = d => {
+  const m = d.vehicle && d.vehicle.state && d.vehicle.state.master_mode;
+  if (!m || !m.mode) return null;
+  return { text: ['?', 'NAV', 'SCM', 'FURTIF'][m.mode] || '?', cls: m.spooled ? (m.mode === 2 ? 'ok' : 'info') : 'warn' };
+};
 const TELE_BADGES = {
+  'spaceship_weapons/v_weapon_preset_next': presetBadge,
+  'spaceship_weapons/v_weapon_preset_prev': presetBadge,
+  'spaceship_weapons/v_weapon_preset_next_overflow': presetBadge,
+  'spaceship_weapons/v_weapon_preset_prev_overflow': presetBadge,
+  'spaceship_movement/v_master_mode_cycle': masterBadge,
+  'spaceship_movement/v_master_mode_cycle_long': masterBadge,
+  'spaceship_movement/v_afterburner': d => {
+    const f = d.vehicle && d.vehicle.state && d.vehicle.state.flight;
+    const b = f && f.instruments && f.instruments.boost;
+    if (!b || b.reserves === undefined) return null;
+    const r = b.reserves;
+    return { text: Math.round(r * 100) + '%', cls: b.critical || r < 0.1 ? 'crit' : r < 0.3 ? 'warn' : b.engaged ? 'ok' : 'info' };
+  },
   'spaceship_defensive/v_weapon_countermeasure_decoy_launch': d => cmAmount(d, 1),
   'spaceship_defensive/v_weapon_countermeasure_noise_launch': d => cmAmount(d, 2),
   'spaceship_power/v_power_toggle_weapons': d => {
@@ -1793,12 +1848,13 @@ function teleAlarms(data, now) {
     if (!pw.powerplants) out.push('alimentation coupée');
     else {
       if (!pw.engines) out.push('moteurs coupés');
-      if (!pw.shield_generators) out.push('boucliers coupés');
+      // En quantique, le jeu coupe les boucliers : pas d'alarme.
+      if (!pw.shield_generators && !QT_ON(ship)) out.push('boucliers coupés');
       if (!pw.weapons) out.push('armes coupées');
     }
     const ann = ship.annunciators || {};
     for (const k of Object.keys(ANNUNCIATORS)) {
-      if (ann[k] >= 5) { if (!majorSince[k]) majorSince[k] = now; }
+      if (ann[k] >= 5 && !(k === 'shld' && QT_ON(ship))) { if (!majorSince[k]) majorSince[k] = now; }
       else delete majorSince[k];
       if (majorSince[k] && now - majorSince[k] >= MAJOR_DELAY) out.push('voyant ' + ANNUNCIATORS[k]);
     }
@@ -1833,7 +1889,7 @@ function teleSync(s) {
   const ship = data && data.vehicle && data.vehicle.state;
   for (const el of teleButtons) {
     if (!el.isConnected) { teleButtons.delete(el); continue; }
-    const v = ship ? TELE_LINKS[el.dataset.action](ship) : null;
+    const v = ship ? TELE_LINKS[el.dataset.action](ship, data) : null;
     el.classList.toggle('synced', v !== null);
     if (v !== null) el.classList.toggle('on', v);
   }
@@ -2025,9 +2081,11 @@ function buildTele(p, page) {
       if (st.gear !== undefined) vol.push(ck('TRAIN ' + (TELE_ENUMS.deploy[st.gear] || '').toUpperCase(), dep(st.gear)));
       if (st.vtol !== undefined) vol.push(ck('DAV ' + (TELE_ENUMS.deploy[st.vtol] || '').toUpperCase(), dep(st.vtol)));
       vol.push(ck(st.is_landed ? 'POSÉ' : 'EN VOL', st.is_landed ? 'info' : 'off'));
-      for (const [k, t] of CK_IFCS) if (set[k]) vol.push(ck(t, set[k].active ? 'info' : set[k].enabled ? 'warn' : 'off'));
-      if (set.ifcs_coupled && !set.ifcs_coupled.active) vol.push(ck('DÉCOUPLÉ', 'warn'));
+      // Couplé éteint s'affiche « DÉCOUPLÉ » à la même place.
+      for (const [k, t] of CK_IFCS) if (set[k]) vol.push(k === 'ifcs_coupled' && !set[k].active ? ck('DÉCOUPLÉ', 'warn') : ck(t, set[k].active ? 'info' : set[k].enabled ? 'warn' : 'off'));
       vol.push(ck('PHARES', ship.lights_enabled ? 'info' : 'off'));
+      const dI = doorInfo(ship);
+      if (dI) vol.push(ck(dI.text, dI.open ? 'warn' : dI.locked ? 'info' : 'off'));
       if (boost.critical) vol.push(ck('BOOST CRITIQUE', 'crit blink'));
       html += `<section class="pan p-fl"><h2>VOL · IFCS</h2><div class="chips">${vol.join('')}</div></section>`;
     }
@@ -2198,10 +2256,11 @@ function buildVoyants(p, page) {
       board.append(panel('SYSTÈMES', POWER.map(([k, t]) => lamp(t, pw[k] ? 'on' : k === 'powerplants' || (pw.powerplants && !['gravity_generators', 'sensors'].includes(k)) ? 'crit' : 'off'))));
       const vol = [deploy('TRAIN', st.gear), deploy('VTOL', st.vtol), deploy('WING FOLD', st.transformation),
         lamp('POSÉ', st.is_landed ? 'on' : 'off')];
-      for (const [k, t] of IFCS) if (set[k]) vol.push(lamp(t, set[k].active ? 'on' : set[k].enabled ? 'warn' : 'off'));
-      if (set.ifcs_coupled && !set.ifcs_coupled.active) vol.push(lamp('DÉCOUPLÉ', 'warn'));
+      for (const [k, t] of IFCS) if (set[k]) vol.push(k === 'ifcs_coupled' && !set[k].active ? lamp('DÉCOUPLÉ', 'warn') : lamp(t, set[k].active ? 'on' : set[k].enabled ? 'warn' : 'off'));
       vol.push(lamp('BOOST', boost.critical ? 'crit blink' : boost.engaged ? 'info' : 'off', Math.round((boost.reserves || 0) * 100) + ' %'));
       vol.push(lamp('PHARES', ship.lights_enabled ? 'info' : 'off'));
+      const dV = doorInfo(ship);
+      if (dV) vol.push(lamp('PORTES', dV.open ? 'warn' : 'on', (dV.open ? 'ouvertes' : 'fermées') + (dV.locked ? ', verrouillées' : '')));
       if (ins.hydrogen_fuel !== undefined) vol.push(level('HYDROGÈNE', ins.hydrogen_fuel, 0.3, 0.15));
       if (ins.quantum_fuel !== undefined) vol.push(level('QUANTIQUE', ins.quantum_fuel, 0.3, 0.15));
       board.append(panel('VOL', vol.filter(Boolean)));
