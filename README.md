@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.5.0 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.5.1 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">

@@ -55,7 +55,11 @@
   .status { display: flex; align-items: center; gap: 6px; }
   .tool { padding: 8px 10px; }
   .tool.warn { color: var(--amber); border-color: var(--amber); }
-  .tool.override { color: var(--red); border-color: var(--red); }
+  .tool.override { color: var(--muted); border-color: var(--line); }
+  .tool, nav button { min-height: 44px; }
+  .tool { min-width: 44px; }
+  .phone #summary { min-height: 44px; }
+  .tele-raw-btn { min-height: 44px; }
   .tool.override.on { color: #fff; background: var(--red); box-shadow: 0 0 10px rgba(242, 86, 75, .6); }
   .tool .short { display: none; }
   .phone .tool .full { display: none; }
@@ -83,19 +87,86 @@
   main { flex: 1; overflow-y: auto; padding: 12px; }
   .page { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-content: start; }
   .page[hidden] { display: none; }
-  #alarm { display: flex; gap: 12px; align-items: center; justify-content: center; width: 100%; padding: 8px 12px; border: 0;
-    background: var(--red); color: #fff; font: inherit; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; animation: alarm-blink 1.2s steps(1) infinite; }
+  #alarm { display: flex; gap: 10px; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px; padding: 6px 12px; border: 0;
+    text-align: left; cursor: pointer; background: #b3261e; color: #fff; font: inherit; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; animation: alarm-blink 1.2s steps(1) infinite; }
   #alarm[hidden] { display: none; }
   /* Écran en grille : le bandeau se place en haut de la zone des pages, qui se décale d'autant. */
-  .phone #alarm { grid-area: main; align-self: start; z-index: 4; height: 40px; padding-block: 0; overflow: hidden; white-space: nowrap; }
-  .phone #alarm:not([hidden]) ~ main { padding-top: 46px; }
-  #alarm small { font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .85; }
+  .phone #alarm { grid-area: main; align-self: start; z-index: 4; height: 44px; min-height: 0; padding-block: 0; }
+  .phone #alarm:not([hidden]) ~ main { padding-top: 50px; }
+  /* Le début (nombre et première alarme) reste toujours lisible ; la suite se coupe à droite, la liste complète est dans Télémétrie. */
+  #alarm .al-txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #alarm small { flex: none; font-weight: 400; letter-spacing: 0; text-transform: none; }
   @keyframes alarm-blink { 50% { background: #8f2a24; } }
   /* Télémétrie du jeu : liste en direct, les valeurs qui changent clignotent. */
   .page.tele { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
   .tele-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .tele-head b.ok { color: var(--cyan); } .tele-head b.warn { color: var(--red); }
   .tele-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+  /* Cockpit MFD : affichage de la télémétrie façon écrans de vaisseau, couleur d'accent du joueur. */
+  .ck { --ckf: 1; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  .ck[hidden] { display: none; }
+  .ck .pan { position: relative; min-width: 0; padding: 8px 10px 10px; background: rgba(var(--accent-rgb), .04); border: 1px solid rgba(var(--accent-rgb), .3);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+  .ck h2 { display: flex; gap: 8px; margin: 0 0 6px; padding-bottom: 3px; font: inherit; font-size: calc(13px * var(--ckf)); letter-spacing: .2em;
+    color: var(--cyan); border-bottom: 1px solid rgba(var(--accent-rgb), .25); }
+  .ck h2::before { content: "▸"; }
+  .ck h2 i { margin-left: auto; font-style: normal; letter-spacing: .06em; color: #a7b8c8; }
+  .ck .ro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .ck .r { min-width: 0; padding: 4px 7px; background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .22); }
+  .ck .r span, .ck .r small { display: block; font-size: calc(12px * var(--ckf)); letter-spacing: .1em; color: #a7b8c8; }
+  .ck .r b { display: block; overflow: hidden; font-weight: 400; font-size: calc(26px * var(--ckf)); line-height: 1.1; color: var(--cyan);
+    font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+  .ck .r.big b { font-size: calc(32px * var(--ckf)); }
+  .ck .r.warn b { color: var(--amber); } .ck .r.crit b { color: var(--red); }
+  .ck .instr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+  .ck .cmp { display: block; width: calc(130px * var(--ckf)); height: calc(130px * var(--ckf)); }
+  .ck .cmp .ring { fill: rgba(var(--accent-rgb), .05); stroke: rgba(var(--accent-rgb), .55); stroke-width: 1.5; }
+  .ck .cmp .tk { stroke: rgba(var(--accent-rgb), .65); stroke-width: 1.2; }
+  .ck .cmp text { fill: #c3d0dc; font: 12px "Share Tech Mono", monospace; text-anchor: middle; dominant-baseline: middle; }
+  .ck .cmp text.h { fill: var(--cyan); font-size: 22px; } .ck .cmp text.n { fill: var(--red); }
+  .ck .ok { --c: var(--green); } .ck .info { --c: var(--cyan); } .ck .warn { --c: var(--amber); } .ck .crit { --c: var(--red); } .ck .off { --c: #8fa1b3; }
+  .ck .lamps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .ck .lamp { min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
+    font-size: calc(15px * var(--ckf)); letter-spacing: .06em; color: var(--c); background: color-mix(in srgb, var(--c) 14%, #0a0f14);
+    border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  .ck .lamp small { font-size: calc(11px * var(--ckf)); letter-spacing: 0; color: #c3d0dc; }
+  .ck .lamp.off { background: #0c1218; border-color: #3d4f61; }
+  .ck .lamp.crit { color: #fff; background: #a3261d; border-color: var(--red); }
+  .ck .blink { animation: lampblink .6s steps(2, start) infinite; }
+  .ck .alist { display: flex; flex-direction: column; gap: 4px; }
+  .ck .alist div { padding: 8px 10px; font-size: calc(15px * var(--ckf)); letter-spacing: .04em; color: #fff; background: #a3261d; }
+  .ck .seg { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 4.5em; gap: 6px; align-items: center; margin: 6px 0;
+    font-size: calc(14px * var(--ckf)); letter-spacing: .06em; color: #c3d0dc; }
+  .ck .seg .t { position: relative; height: calc(13px * var(--ckf)); background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .3); }
+  .ck .seg .t i { position: absolute; inset: 0 auto 0 0; background: var(--c, var(--cyan));
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+  .ck .seg b { font-weight: 400; text-align: right; color: var(--c, var(--cyan)); }
+  .ck .seg.off b { color: #a7b8c8; }
+  .ck .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ck .chip { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 9px; font-size: calc(13px * var(--ckf)); letter-spacing: .05em;
+    color: var(--c); background: color-mix(in srgb, var(--c) 10%, #0a0f14); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+  .ck .chip.off { color: #a7b8c8; background: #0a0f14; border-color: #3d4f61; }
+  .ck .wp { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 5px; margin-bottom: 6px; }
+  .ck svg.sp { display: block; width: 100%; height: calc(56px * var(--ckf)); }
+  .ck svg.sp polyline { fill: none; stroke: var(--cyan); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .ck svg.sp polyline.g { stroke: var(--amber); }
+  @media (min-width: 760px) {
+    .ck { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .ck .p-al, .ck .p-sp { grid-column: 1 / -1; } .ck .p-ins { grid-column: span 7; } .ck .p-an { grid-column: span 5; }
+    .ck .p-fu, .ck .p-pw, .ck .p-fl { grid-column: span 4; } .ck .p-pi, .ck .p-ar { grid-column: span 6; }
+  }
+  /* Grand écran (2e écran de PC) : tout grandit au lieu de laisser les deux tiers vides. */
+  @media (min-width: 1600px) { .ck { --ckf: 1.3; } }
+  @media (min-width: 2200px) { .ck { --ckf: 1.65; } }
+  /* Téléphone : même style, blocs empilés, alarmes et voyants d'abord. */
+  @media (max-width: 759px) {
+    .ck .p-al { order: -2; } .ck .p-an { order: -1; }
+    .ck .lamp { font-size: 13px; } .ck .r b { font-size: 22px; } .ck .r.big b { font-size: 26px; }
+  }
+  .ck:not(:has(.p-ar)) .p-pi { grid-column: 1 / -1; }
+  /* Téléphone couché : peu de hauteur, tout se resserre. */
+  @media (max-height: 500px) { .ck .alist div { padding: 4px 8px; font-size: 13px; } .ck .pan { padding: 6px 8px; } .tele-head b { font-size: 15px; } }
+  @media (max-width: 440px) { .ck .instr { grid-template-columns: 1fr; } .ck .cmp { margin: auto; width: 116px; height: 116px; } }
   .tele-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .tele-sec h2 { margin: 0 0 6px; font-size: 14px; }
   .tele-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
@@ -161,13 +232,13 @@
   .voy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
   .voy-lamp { min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px;
     clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
-    background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .15); color: rgba(var(--accent-rgb), .28); text-align: center; }
+    background: #0a0f14; border: 1px solid #3d4f61; color: #8fa1b3; text-align: center; }
   .voy-lamp b { font-size: 13px; letter-spacing: .08em; }
   .voy-lamp small { font-size: 11px; opacity: .85; }
   .voy-lamp.on { color: var(--green); background: rgba(69, 223, 138, .12); border-color: rgba(69, 223, 138, .55); text-shadow: 0 0 8px rgba(69, 223, 138, .8); }
   .voy-lamp.info { color: var(--cyan); background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .6); text-shadow: 0 0 8px rgba(var(--accent-rgb), .8); }
   .voy-lamp.warn { color: var(--amber); background: rgba(245, 181, 60, .13); border-color: rgba(245, 181, 60, .6); text-shadow: 0 0 8px rgba(245, 181, 60, .8); }
-  .voy-lamp.crit { color: #fff; background: rgba(242, 86, 75, .55); border-color: var(--red); text-shadow: 0 0 8px rgba(255, 255, 255, .7); }
+  .voy-lamp.crit { color: #fff; background: #a3261d; border-color: var(--red); text-shadow: 0 0 8px rgba(255, 255, 255, .7); }
   .voy-lamp.blink { animation: lampblink .6s steps(2, start) infinite; }
   .voy-instr { grid-column: 1 / -1; }
   .voy-instr-body { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
@@ -182,9 +253,9 @@
   .voy-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
   .voy-read { display: flex; flex-direction: column; padding: 6px 8px; background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .2);
     clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
-  .voy-read span { font-size: 11px; letter-spacing: .15em; color: rgba(var(--accent-rgb), .7); }
+  .voy-read span { font-size: 11px; letter-spacing: .15em; color: #a7b8c8; }
   .voy-read b { font-size: 26px; color: var(--cyan); text-shadow: 0 0 8px rgba(var(--accent-rgb), .7); font-variant-numeric: tabular-nums; }
-  .voy-read small { font-size: 11px; color: rgba(var(--accent-rgb), .55); }
+  .voy-read small { font-size: 11px; color: #a7b8c8; }
   .voy-read.crit b { color: var(--red); text-shadow: 0 0 8px rgba(242, 86, 75, .8); }
   .voy-gauges { display: flex; flex-direction: column; gap: 6px; }
   .voy-gauge { display: grid; grid-template-columns: 110px 1fr 60px; gap: 8px; align-items: center; font-size: 12px; letter-spacing: .1em; color: rgba(var(--accent-rgb), .75); }
@@ -194,7 +265,9 @@
   .voy-gauge.warn i { background: var(--amber); } .voy-gauge.crit i { background: var(--red); }
   .voy-gauge b { text-align: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
   .voy-gauge.crit b { color: var(--red); }
-  .btn.synced .led { box-shadow: 0 0 0 2px var(--cyan); }
+  /* Voyant calé sur le jeu (télémétrie) : plus gros, anneau et bord à la couleur d'accent, pour le distinguer d'un simple appui. */
+  .btn.synced .led { width: 12px; height: 12px; box-shadow: 0 0 0 3px var(--cyan), 0 0 8px var(--cyan); }
+  .btn.synced.on { border-color: var(--cyan); }
   .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .group h2 {
     margin: 0 0 8px; font-size: 12px; font-weight: 600;
@@ -642,7 +715,21 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #boot *, #boot *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
+    #alarm, .lamp.blink, .voy-lamp.blink, .ck .blink { animation: none !important; }
   }
+  /* Grand écran : l'onglet Voyants grandit aussi. */
+  @media (min-width: 1600px) { .page.voy { zoom: 1.25; } }
+  @media (min-width: 2200px) { .page.voy { zoom: 1.55; } }
+  /* Téléphone debout : la ligne d'état passe sur sa propre ligne, au-dessus des outils ; ALERTES avant les instruments. */
+  @media (orientation: portrait) and (max-width: 600px) {
+    .phone .status { flex-wrap: wrap; row-gap: 4px; }
+    .phone #summary { flex: 1 0 calc(100% - 20px); }
+    .phone .btn { min-height: 44px; }
+    .phone .wide { height: 44px; }
+    .voy-board > .voy-panel:nth-child(2) { order: -1; }
+    .voy-compass { width: 110px; height: 110px; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) { .phone nav button { min-height: 44px; } }
 </style>
 </head>
 <body>
@@ -1751,7 +1838,7 @@ function buildTele(p, page) {
   const status = node('b', '', 'Télémétrie : en attente…');
   const rawBtn = node('button', 'tele-raw-btn', 'Données brutes');
   head.append(status, rawBtn);
-  const dash = node('div', 'dash');
+  const dash = node('div', 'ck');
   const cols = node('div', 'tele-cols');
   cols.hidden = true;
   rawBtn.addEventListener('click', () => { cols.hidden = !cols.hidden; dash.hidden = !cols.hidden; rawBtn.classList.toggle('on', !cols.hidden); });
@@ -1780,93 +1867,102 @@ function buildTele(p, page) {
   const IFCS = [['ifcs_coupled', 'Couplé'], ['ifcs_g_safe', 'G-safe'], ['ifcs_esp', 'ESP'], ['ifcs_speed_limiter', 'Limiteur'],
     ['ifcs_cruise_mode', 'Croisière'], ['ifcs_stability', 'Stabilité'], ['ifcs_proximity_assist', 'Assist. proximité'], ['ifcs_gravity_compensation', 'Compensation G']];
 
+  // --- Cockpit MFD -----------------------------------------------------------
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const ANN_CK = ['off', 'ok', 'off', 'warn blink', 'warn', 'crit blink', 'crit'];
+  const ANN_WORD = ['—', 'normal', 'éteint', 'mineur', 'mineur', 'MAJEUR', 'MAJEUR'];
+  const ANN_NAME = { pwr: 'Alimentation', thr: 'Poussée', shld: 'Boucliers', wpn: 'Armes', cool: 'Refroidissement', qdrv: 'Quantique', radr: 'Radar', prox: 'Proximité', hit: 'Impact', misl: 'Missile' };
+  const CK_POWER = [['powerplants', 'ALIM'], ['engines', 'MOTEURS'], ['weapons', 'ARMES'], ['coolers', 'REFROID.'], ['life_support', 'SURVIE'],
+    ['sensors', 'CAPTEURS'], ['shield_generators', 'GÉN. BOUCL.'], ['shield_emitters', 'ÉMET. BOUCL.']];
+  const CK_IFCS = [['ifcs_coupled', 'COUPLÉ'], ['ifcs_g_safe', 'G-SAFE'], ['ifcs_esp', 'ESP'], ['ifcs_speed_limiter', 'LIMITEUR'], ['ifcs_stability', 'STAB.'],
+    ['ifcs_gravity_compensation', 'COMP. G'], ['ifcs_cruise_mode', 'CROISIÈRE'], ['ifcs_proximity_assist', 'ASSIST. PROX.']];
+  const hist = [];   // vitesse et G, une valeur par image (4 par seconde) : 60 s
+  const val = (v, d) => v === undefined || v === null || !isFinite(v) || Math.abs(v) > 1e30 ? '—' : Number(v).toFixed(d);
+  const grp = t => t.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const segC = (f, warn, crit) => f <= crit ? 'crit' : f <= warn ? 'warn' : 'info';
+  const seg = (label, f, text, warn, crit) => {
+    if (f === undefined || f === null) return `<div class="seg off"><span>${label}</span><div class="t"></div><b>N/D</b></div>`;
+    const v = Math.max(0, Math.min(1, f));
+    return `<div class="seg ${segC(v, warn, crit)}"><span>${label}</span><div class="t"><i style="width:${(v * 100).toFixed(1)}%"></i></div><b>${esc(text)}</b></div>`;
+  };
+  const ck = (text, cls) => `<span class="chip ${cls}">${esc(text)}</span>`;
+  const read = (label, value, unit, cls) => `<div class="r${cls ? ' ' + cls : ''}"><span>${label}</span><b>${esc(value)}</b><small>${esc(unit || '')}</small></div>`;
+  const compassSvg = heading => {
+    const h = ((heading || 0) % 360 + 360) % 360;
+    let svg = '<svg class="cmp" viewBox="-70 -70 140 140"><circle class="ring" r="64"/>';
+    for (let a = 0; a < 360; a += 15) svg += `<line class="tk" x1="0" y1="${a % 90 ? -58 : -52}" x2="0" y2="-64" transform="rotate(${a - h})"/>`;
+    for (const [c, a] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) {
+      const r = (a - h) * Math.PI / 180;
+      svg += `<text x="${(44 * Math.sin(r)).toFixed(1)}" y="${(-44 * Math.cos(r)).toFixed(1)}"${c === 'N' ? ' class="n"' : ''}>${c}</text>`;
+    }
+    return svg + `<path d="M0 -66 l5 8 h-10z" fill="var(--cyan)"/><text class="h" y="2">${String(Math.round(h)).padStart(3, '0')}°</text></svg>`;
+  };
+  const spark = (k, max) => {
+    const pts = hist.map((x, i) => (i * 600 / Math.max(1, hist.length - 1)).toFixed(1) + ',' + (54 - 52 * Math.min(1, Math.max(0, x[k]) / max)).toFixed(1));
+    return pts.join(' ');
+  };
+  const weaponName = n => (n || '').replace(/_\d+$/, '').split('_').slice(1).join(' ').replace(/\bS(\d+)$/, 'T$1');
+
   function drawDash(data, s) {
-    dash.innerHTML = '';
+    let html = '';
+    if (teleAlarmList.length) html += `<section class="pan p-al"><h2>ALARMES<i>${teleAlarmList.length}</i></h2><div class="alist">`
+      + teleAlarmList.map(a => `<div>⚠ ${esc(a)}</div>`).join('') + '</div></section>';
     const ship = data.vehicle && data.vehicle.state;
     if (ship) {
-      const ann = ship.annunciators || {};
-      const strip = node('div', 'dash-ann');
-      for (const [k, t] of ANN_ORDER) strip.append(node('span', 'lamp ' + ANN_CLASS[ann[k] || 0], t));
-      dash.append(strip);
-
-      const fl = ship.flight || {}, ins = fl.instruments || {}, st = fl.state || {}, set = fl.settings || {};
-      const vol = card((ship.class_name || 'Vaisseau').replace(/_/g, ' '), 'dash-wide');
-      const stats = node('div', 'dash-stats');
-      stats.append(stat('vitesse m/s', num(ins.speed, 0)), stat('cap', num(ins.heading, 0) + '°'),
-        stat('alt. radar m', num(ins.radar_altitude, 0)), stat('vitesse vert. m/s', num(ins.vertical_speed_indicator, 1)));
-      const g = ins.g_meter || {};
-      stats.append(stat('G (max ' + num(g.max, 1) + ')', num(g.current, 1), g.max && g.current / g.max > 0.8 ? 'crit' : ''));
-      vol.append(stats);
-      vol.append(bar('Hydrogène', ins.hydrogen_fuel, Math.round((ins.hydrogen_fuel || 0) * 100) + ' %', 0.3, 0.15));
-      if (ins.quantum_fuel !== undefined) vol.append(bar('Quantique', ins.quantum_fuel, Math.round(ins.quantum_fuel * 100) + ' %', 0.3, 0.15));
-      const boost = ins.boost || {};
-      vol.append(bar('Boost', boost.reserves, Math.round((boost.reserves || 0) * 100) + ' %' + (boost.engaged ? ' ▲' : ''), 0.3, 0.1));
-      if (ship.shields) vol.append(bar('Boucliers', ship.shields.level, Math.round((ship.shields.level || 0) * 100) + ' %', 0.4, 0.2));
-      if (ship.health !== undefined) vol.append(bar('Coque', ship.health, Math.round(ship.health * 100) + ' %', 0.5, 0.25));
-      const chips = node('div', 'dash-chips');
-      const dep = v => v === 3 ? 'on' : v === 2 || v === 4 ? 'minor' : 'off';
-      if (st.gear !== undefined) chips.append(chip('Train ' + (TELE_ENUMS.deploy[st.gear] || ''), dep(st.gear)));
-      if (st.vtol !== undefined) chips.append(chip('VTOL ' + (TELE_ENUMS.deploy[st.vtol] || ''), dep(st.vtol)));
-      chips.append(chip(st.is_landed ? 'Posé' : 'En vol', st.is_landed ? 'on' : 'off'));
-      if (boost.critical) chips.append(chip('Boost critique', 'major'));
-      for (const [k, t] of IFCS) {
-        const a = set[k];
-        if (!a) continue;
-        chips.append(chip(t, a.active ? 'on' : a.enabled ? 'minor' : 'off'));
-      }
-      vol.append(chips);
-      dash.append(vol);
-
-      const pw = ship.power || {};
-      const sys = card('Systèmes');
-      const grid = node('div', 'dash-chips');
-      for (const [k, t] of POWER) grid.append(chip(t, pw[k] ? 'on' : 'major'));
-      sys.append(grid);
-      dash.append(sys);
+      const ann = ship.annunciators || {}, pw = ship.power || {};
+      const fl = ship.flight || {}, ins = fl.instruments || {}, st = fl.state || {}, set = fl.settings || {}, boost = ins.boost || {}, g = ins.g_meter || {};
+      hist.push([ins.speed || 0, g.current || 0]);
+      if (hist.length > 240) hist.shift();
+      const vsi = ins.vertical_speed_indicator;
+      const gCls = g.max && g.current / g.max > 0.8 ? 'crit' : g.max && g.current / g.max > 0.6 ? 'warn' : '';
+      html += `<section class="pan p-ins"><h2>${esc((ship.class_name || 'VAISSEAU').replace(/_/g, ' ').toUpperCase())}<i>INSTRUMENTS</i></h2><div class="instr">${compassSvg(ins.heading)}<div class="ro">`
+        + read('VITESSE', val(ins.speed, 0), 'm/s', 'big') + read('ALT. RADAR', val(ins.radar_altitude, 0), 'm') + read('ALTITUDE', grp(val(ins.altitude, 0)), 'm')
+        + read('V. VERT.', (vsi > 0.05 ? '▲' : vsi < -0.05 ? '▼' : '') + val(vsi === undefined ? vsi : Math.abs(vsi), 1), 'm/s')
+        + read('G', val(g.current, 1), 'max ' + val(g.max, 1), gCls) + read('CAP', val(ins.heading, 0) + '°', '') + '</div></div></section>';
+      html += `<section class="pan p-an"><h2>ALERTES<i>ANNONCIATEURS</i></h2><div class="lamps">`
+        + ANN_ORDER.map(([k, t]) => `<div class="lamp ${ANN_CK[ann[k] || 0]}" title="${ANN_NAME[k]}">${t}<small>${ANN_WORD[ann[k] || 0]}</small></div>`).join('') + '</div></section>';
+      html += `<section class="pan p-fu"><h2>CARBURANT · ÉNERGIE</h2>`
+        + seg('H2', ins.hydrogen_fuel, Math.round((ins.hydrogen_fuel || 0) * 100) + ' %', 0.3, 0.15)
+        + seg('QT', ins.quantum_fuel, Math.round((ins.quantum_fuel || 0) * 100) + ' %', 0.3, 0.15)
+        + seg('BOOST', boost.reserves === undefined ? 0 : boost.reserves, Math.round((boost.reserves || 0) * 100) + ' %' + (boost.engaged ? ' ▲' : ''), 0.3, 0.1)
+        + (ship.shields ? seg('BOUCLIERS', ship.shields.level || 0, Math.round((ship.shields.level || 0) * 100) + ' %', 0.4, 0.2) : '')
+        + (ship.health !== undefined ? seg('COQUE', ship.health, Math.round(ship.health * 100) + ' %', 0.5, 0.25) : '') + '</section>';
+      // Gravité et capteurs absents n'ont rien d'anormal (le vaisseau peut ne pas en avoir).
+      html += `<section class="pan p-pw"><h2>SYSTÈMES</h2><div class="chips">`
+        + CK_POWER.map(([k, t]) => ck(t, pw[k] ? 'ok' : k === 'sensors' ? 'off' : 'crit')).join('') + '</div></section>';
+      const dep = v => v === 3 ? 'info' : v === 2 || v === 4 ? 'warn blink' : 'off';
+      const vol = [];
+      if (st.gear !== undefined) vol.push(ck('TRAIN ' + (TELE_ENUMS.deploy[st.gear] || '').toUpperCase(), dep(st.gear)));
+      if (st.vtol !== undefined) vol.push(ck('DAV ' + (TELE_ENUMS.deploy[st.vtol] || '').toUpperCase(), dep(st.vtol)));
+      vol.push(ck(st.is_landed ? 'POSÉ' : 'EN VOL', st.is_landed ? 'info' : 'off'));
+      for (const [k, t] of CK_IFCS) if (set[k]) vol.push(ck(t, set[k].active ? 'info' : set[k].enabled ? 'warn' : 'off'));
+      if (set.ifcs_coupled && !set.ifcs_coupled.active) vol.push(ck('DÉCOUPLÉ', 'warn'));
+      vol.push(ck('PHARES', ship.lights_enabled ? 'info' : 'off'));
+      if (boost.critical) vol.push(ck('BOOST CRITIQUE', 'crit blink'));
+      html += `<section class="pan p-fl"><h2>VOL · IFCS</h2><div class="chips">${vol.join('')}</div></section>`;
     }
-
-    const w = data.weapons;
-    if (w && (w.weapons || w.countermeasures)) {
-      const arm = card('Armes' + (w.preset_name ? ' · ' + w.preset_name : ''));
-      for (const x of w.weapons || []) {
-        const row = node('div', 'dash-weapon');
-        row.append(node('span', 'lamp ' + (x.ready_to_fire ? 'nominal' : x.is_powered ? 'minor' : 'off'), x.ready_to_fire ? 'PRÊT' : x.is_powered ? 'CHARGE' : 'OFF'),
-          node('span', '', (x.name || '').replace(/_\d+$/, '').replace(/_/g, ' ')));
-        arm.append(row);
-      }
-      const cm = node('div', 'dash-stats');
-      for (const c of w.countermeasures || []) cm.append(stat(TELE_ENUMS.cm[c.type] || 'contre-mesures', String(c.amount || 0), (c.amount || 0) === 0 ? 'crit' : ''));
-      arm.append(cm);
-      if (w.settings) arm.append(chip(w.settings.gimbals_locked ? 'Cardans verrouillés' : 'Cardans libres', w.settings.gimbals_locked ? 'minor' : 'on'));
-      dash.append(arm);
-    }
-
     const a = data.actor;
     if (a) {
-      const v = a.vitals || {}, st = a.state || {}, env = a.environment || {};
-      const me = card('Toi');
-      me.append(bar('Santé', pct(v.health), Math.round(pct(v.health) * 100) + ' %', 0.5, 0.3),
-        bar('Oxygène', pct(v.oxygen), Math.round(pct(v.oxygen) * 100) + ' %', 0.5, 0.25),
-        bar('Faim', pct(v.hunger), Math.round(pct(v.hunger) * 100) + ' %', 0.3, 0.1),
-        bar('Soif', pct(v.thirst), Math.round(pct(v.thirst) * 100) + ' %', 0.3, 0.1));
-      const stats = node('div', 'dash-stats');
+      const v = a.vitals || {}, env = a.environment || {}, ast = a.state || {};
       const temp = v.body_temperature || {};
-      stats.append(stat('pouls', num(v.heart_rate, 0)), stat('temp. corps °C', num(temp.current, 1)),
-        stat('temp. ext. °C', num(env.external_temperature, 0)), stat('UEC', st.uec_balance ? Number(st.uec_balance).toLocaleString('fr-FR') : '—'));
-      me.append(stats);
-      const chips = node('div', 'dash-chips');
-      chips.append(chip(TELE_ENUMS.locomotion[st.locomotion || 0] + (st.crew_role ? ' · ' + TELE_ENUMS.crew_role[st.crew_role] : ''), 'on'),
-        chip(env.breathable_atmosphere ? 'Air respirable' : 'Air non respirable', env.breathable_atmosphere ? 'on' : 'major'));
-      if (v.intoxication_level) chips.append(chip('Intoxication ' + v.intoxication_level, 'minor'));
-      me.append(chips);
-      const ev = (s.tele.events || []).slice(-5).reverse();
-      if (ev.length) {
-        const list = node('div', 'dash-events');
-        for (const e of ev) list.append(node('div', '', new Date(e.at).toLocaleTimeString('fr-FR') + ' · ' + (TELE_ENUMS.event[e.type] || e.type)));
-        me.append(list);
-      }
-      dash.append(me);
+      html += `<section class="pan p-pi"><h2>PILOTE<i>${val(v.heart_rate, 0)} bpm</i></h2>`
+        + seg('SANTÉ', pct(v.health), Math.round(pct(v.health) * 100) + ' %', 0.5, 0.3) + seg('O2', pct(v.oxygen), Math.round(pct(v.oxygen) * 100) + ' %', 0.5, 0.25)
+        + seg('FAIM', pct(v.hunger), Math.round(pct(v.hunger) * 100) + ' %', 0.3, 0.1) + seg('SOIF', pct(v.thirst), Math.round(pct(v.thirst) * 100) + ' %', 0.3, 0.1)
+        + '<div class="chips">' + ck(val(temp.current, 1) + ' °C', 'info') + ck('EXT. ' + val(env.external_temperature, 0) + ' °C', 'info')
+        + ck(env.breathable_atmosphere ? 'AIR RESPIRABLE' : 'AIR NON RESPIRABLE', env.breathable_atmosphere ? 'info' : 'crit')
+        + (ast.uec_balance ? ck(grp(String(ast.uec_balance)) + ' UEC', 'info') : '') + '</div></section>';
     }
+    const w = data.weapons;
+    if (w && (w.weapons || w.countermeasures)) {
+      html += `<section class="pan p-ar"><h2>ARMES · LEURRES${w.preset_name ? '<i>' + esc(w.preset_name) + '</i>' : ''}</h2><div class="wp">`
+        + (w.weapons || []).map((x, i) => ck('A' + (i + 1) + ' ' + (x.ready_to_fire ? 'PRÊT' : x.is_powered ? 'CHARGE' : 'OFF') + ' · ' + weaponName(x.name),
+          x.ready_to_fire ? 'ok' : x.is_powered ? 'warn' : 'off')).join('') + '</div><div class="chips">'
+        + (w.countermeasures || []).map(c => ck((TELE_ENUMS.cm[c.type] || 'CONTRE-MESURES').toUpperCase() + ' ' + (c.amount || 0), (c.amount || 0) === 0 ? 'crit' : 'info')).join('')
+        + (w.settings ? ck(w.settings.gimbals_locked ? 'CARDANS FIXES' : 'CARDANS LIBRES', w.settings.gimbals_locked ? 'warn' : 'info') : '') + '</div></section>';
+    }
+    if (hist.length > 1) html += `<section class="pan p-sp"><h2>HISTORIQUE 60 s<i>VITESSE · <span style="color:var(--amber)">G</span></i></h2>`
+      + `<svg class="sp" viewBox="0 0 600 56" preserveAspectRatio="none"><polyline points="${spark(0, Math.max(30, ...hist.map(x => x[0])))}"/><polyline class="g" points="${spark(1, 9)}"/></svg></section>`;
+    dash.innerHTML = html;
   }
 
   const prev = new Map();
@@ -2050,10 +2146,14 @@ function buildVoyants(p, page) {
 // Bandeau d'alarme visible sur toutes les pages : alarmes calculées depuis la télémétrie du jeu.
 function showAlarms() {
   const bar = document.getElementById('alarm');
-  bar.hidden = !teleAlarmList.length;
+  const n = teleAlarmList.length;
+  // Sur l'onglet Télémétrie, les alarmes sont déjà listées en tête : le bandeau libère la place.
+  const tele = document.querySelector('.page.tele:not([hidden])');
+  bar.hidden = !n || !!tele;
   if (!bar.hidden) {
-    bar.textContent = '⚠ Attention : ' + teleAlarmList.join(' · ');
-    bar.append(node('small', '', 'télémétrie du jeu'));
+    bar.textContent = '';
+    bar.append(node('span', 'al-txt', '⚠ ' + (n > 1 ? n + ' alarmes : ' : '') + teleAlarmList.join(' · ')), node('small', '', 'voir ›'));
+    bar.title = teleAlarmList.join('\n');
   }
 }
 
@@ -2588,6 +2688,7 @@ function render(layout) {
   let current = -1;
   function show(i) {
     pages.forEach((p, j) => { p.page.hidden = j !== i; p.tab.classList.toggle('active', j === i); });
+    showAlarms();
     if (current >= 0 && current !== i) {
       const pg = pages[i].page;
       pg.classList.remove('fx-in', 'fx-back');
