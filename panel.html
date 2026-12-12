@@ -95,6 +95,10 @@
   .phone #alarm:not([hidden]) ~ main { padding-top: 50px; }
   /* Le début (nombre et première alarme) reste toujours lisible ; la suite se coupe à droite, la liste complète est dans Télémétrie. */
   #alarm .al-txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #alarm.stats { background: #0d141c; color: var(--cyan); animation: none; font-family: "Share Tech Mono", ui-monospace, Consolas, monospace;
+    font-weight: 400; font-size: 15px; letter-spacing: 0; text-transform: none; border-bottom: 1px solid rgba(var(--accent-rgb), .3); }
+  #alarm.stats small { color: #a7b8c8; }
+  #alarm.stats .w { color: var(--amber); }
   #alarm small { flex: none; font-weight: 400; letter-spacing: 0; text-transform: none; }
   @keyframes alarm-blink { 50% { background: #8f2a24; } }
   /* Télémétrie du jeu : liste en direct, les valeurs qui changent clignotent. */
@@ -266,7 +270,8 @@
   .voy-gauge b { text-align: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
   .voy-gauge.crit b { color: var(--red); }
   /* Voyant calé sur le jeu (télémétrie) : plus gros, anneau et bord à la couleur d'accent, pour le distinguer d'un simple appui. */
-  .btn.synced .led { width: 12px; height: 12px; box-shadow: 0 0 0 3px var(--cyan), 0 0 8px var(--cyan); }
+  .btn.synced .led { box-shadow: 0 0 0 1px var(--cyan); }
+  .btn.synced.on .led { box-shadow: 0 0 0 1px var(--cyan), 0 0 8px var(--green); }
   .btn.synced.on { border-color: var(--cyan); }
   .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .group h2 {
@@ -367,7 +372,8 @@
   #cat-list .tool { min-width: 44px; padding: 8px 10px; }
   #cat-list .fav.active { color: var(--amber); border-color: var(--amber); }
   #modules-menu .wide-tool { width: 100%; text-align: center; }
-  #modules-menu { position: fixed; top: 56px; right: 12px; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--cyan); border-radius: 10px; }
+  #modules-menu { position: fixed; top: 56px; right: 12px; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 10px;
+    max-height: calc(100dvh - 68px); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--cyan); border-radius: 10px; }
   #modules-menu[hidden] { display: none; }
   #modules-menu .tool { min-width: 170px; text-align: left; }
   #modules-menu h3 { margin: 4px 2px 0; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
@@ -724,6 +730,7 @@
   @media (orientation: portrait) and (max-width: 600px) {
     .phone .status { flex-wrap: wrap; row-gap: 4px; }
     .phone #summary { flex: 1 0 calc(100% - 20px); }
+    .phone .tool { padding: 0 7px; font-size: 13px; }
     .phone .btn { min-height: 44px; }
     .phone .wide { height: 44px; }
     .voy-board > .voy-panel:nth-child(2) { order: -1; }
@@ -1787,8 +1794,8 @@ function teleSync(s) {
     const fresh = alarms.some(a => !teleAlarmList.includes(a));
     teleAlarmList = alarms;
     if (fresh) { buzz(); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
-    showAlarms();
   }
+  showAlarms(s);
   if (teleView) teleView(s);
   if (voyView) voyView(s);
 }
@@ -2144,18 +2151,50 @@ function buildVoyants(p, page) {
 }
 
 // Bandeau d'alarme visible sur toutes les pages : alarmes calculées depuis la télémétrie du jeu.
-function showAlarms() {
+function showAlarms(s) {
   const bar = document.getElementById('alarm');
+  if (s) lastTeleState = s;
+  const data = lastTeleState ? teleFresh(lastTeleState) : null;
   const n = teleAlarmList.length;
-  // Sur l'onglet Télémétrie, les alarmes sont déjà listées en tête : le bandeau libère la place.
-  const tele = document.querySelector('.page.tele:not([hidden])');
-  bar.hidden = !n || !!tele;
-  if (!bar.hidden) {
-    bar.textContent = '';
+  // Sans télémétrie : pas de bandeau (comme la v1.4). Avec : toujours affiché, à la même place.
+  bar.hidden = !data && !n;
+  if (bar.hidden) return;
+  bar.textContent = '';
+  bar.classList.toggle('stats', !n);
+  if (n) {
     bar.append(node('span', 'al-txt', '⚠ ' + (n > 1 ? n + ' alarmes : ' : '') + teleAlarmList.join(' · ')), node('small', '', 'voir ›'));
     bar.title = teleAlarmList.join('\n');
+    return;
   }
+  bar.title = 'Télémétrie du jeu';
+  const txt = node('span', 'al-txt');
+  const add = (label, value, warn) => {
+    if (txt.childNodes.length) txt.append(' · ');
+    const v = node('span', warn ? 'w' : '', label + ' ' + value);
+    txt.append(v);
+  };
+  const pc = f => Math.round((f || 0) * 100) + ' %';
+  const ship = data.vehicle && data.vehicle.state;
+  const ins = ship && ship.flight && ship.flight.instruments;
+  if (ins) {
+    add('VIT', isFinite(ins.speed) ? Math.round(ins.speed) + ' m/s' : '—');
+    if (ins.hydrogen_fuel !== undefined) add('H2', pc(ins.hydrogen_fuel), ins.hydrogen_fuel <= 0.3);
+    if (ins.quantum_fuel !== undefined) add('QT', pc(ins.quantum_fuel), ins.quantum_fuel <= 0.3);
+    if (ins.boost) add('BOOST', pc(ins.boost.reserves), (ins.boost.reserves || 0) <= 0.3);
+    if (ins.g_meter && isFinite(ins.g_meter.current)) add('G', ins.g_meter.current.toFixed(1));
+  }
+  const v = data.actor && data.actor.vitals;
+  const pv = g => g && g.max > 0 ? (g.current || 0) / g.max : null;
+  if (v && pv(v.health) !== null) add('SANTÉ', pc(pv(v.health)), pv(v.health) <= 0.5);
+  if (!ins && v) {
+    if (pv(v.oxygen) !== null) add('O2', pc(pv(v.oxygen)), pv(v.oxygen) <= 0.5);
+    if (pv(v.hunger) !== null) add('FAIM', pc(pv(v.hunger)), pv(v.hunger) <= 0.3);
+    if (pv(v.thirst) !== null) add('SOIF', pc(pv(v.thirst)), pv(v.thirst) <= 0.3);
+  }
+  if (!txt.childNodes.length) txt.append('TÉLÉMÉTRIE EN DIRECT');
+  bar.append(txt, node('small', '', 'RAS ›'));
 }
+let lastTeleState = null;
 
 // --- Téléphone : pages en colonnes -------------------------------------------
 const NAV_ICONS = {
