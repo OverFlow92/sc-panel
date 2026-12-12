@@ -94,6 +94,15 @@ if ($logList.Count -gt 1) { $logLabel += ' (suit le plus recent)' }
 elseif ($logList.Count -eq 1) { $logLabel = $logList[0] }
 
 Add-Type -TypeDefinition (Get-Content (Join-Path $root 'ScPanel.cs') -Raw -Encoding UTF8)
+# Telemetrie du jeu (facultative, desactivee par defaut) : "telemetrie" dans perso\config.json,
+# 2942 (ou true) pour l'activer, 0 pour la couper. Voir activer-telemetrie.ps1 et le README.
+if (Test-Path $configFile) {
+    try {
+        $v = (Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json).telemetrie
+        if ($v -is [bool]) { $v = if ($v) { 2942 } else { 0 } }
+        if ($null -ne $v) { [ScPanel]::TelePort = [int]$v }
+    } catch { }
+}
 # Le journal du serveur attend que l'ecran d'accueil soit affiche (voir HoldLog plus bas) : la lecture
 # des raccourcis du jeu, lancee en arriere-plan par Start, ecrirait sinon au milieu.
 [ScPanel]::HoldLog($true)

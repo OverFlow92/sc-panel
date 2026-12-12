@@ -83,6 +83,118 @@
   main { flex: 1; overflow-y: auto; padding: 12px; }
   .page { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-content: start; }
   .page[hidden] { display: none; }
+  #alarm { display: flex; gap: 12px; align-items: center; justify-content: center; width: 100%; padding: 8px 12px; border: 0;
+    background: var(--red); color: #fff; font: inherit; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; animation: alarm-blink 1.2s steps(1) infinite; }
+  #alarm[hidden] { display: none; }
+  /* Écran en grille : le bandeau se place en haut de la zone des pages, qui se décale d'autant. */
+  .phone #alarm { grid-area: main; align-self: start; z-index: 4; height: 40px; padding-block: 0; overflow: hidden; white-space: nowrap; }
+  .phone #alarm:not([hidden]) ~ main { padding-top: 46px; }
+  #alarm small { font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .85; }
+  @keyframes alarm-blink { 50% { background: #8f2a24; } }
+  /* Télémétrie du jeu : liste en direct, les valeurs qui changent clignotent. */
+  .page.tele { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .tele-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .tele-head b.ok { color: var(--cyan); } .tele-head b.warn { color: var(--red); }
+  .tele-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+  .tele-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .tele-sec h2 { margin: 0 0 6px; font-size: 14px; }
+  .tele-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .tele-row span { opacity: .75; overflow-wrap: anywhere; }
+  .tele-row b { font-weight: 600; text-align: right; white-space: nowrap; transition: color .6s; }
+  .tele-row b.chg { color: var(--cyan); transition: none; }
+  .tele-row b.bad { color: var(--red); }
+  .tele-raw-btn { margin-left: auto; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: inherit; }
+  .tele-raw-btn.on { border-color: var(--cyan); color: var(--cyan); }
+  .page.tele > * { flex: none; }
+  .dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; align-items: start; }
+  .dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .dash-card.dash-wide { grid-column: span 2; }
+  @media (max-width: 700px) { .dash-card.dash-wide { grid-column: auto; } }
+  .dash-card h2 { margin: 0; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; opacity: .85; }
+  .dash-ann { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  @media (max-width: 700px) { .dash-ann { grid-template-columns: repeat(5, 1fr); } }
+  .lamp { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; border: 1px solid var(--line); background: #11161c; color: #4a5560; }
+  .lamp.nominal { color: #39d98a; border-color: #1f6b47; background: #0e2219; }
+  .lamp.minor { color: #ffb547; border-color: #7a5520; background: #2a1e0c; }
+  .lamp.major { color: #fff; border-color: var(--red); background: var(--red); }
+  .lamp.blink { animation: lampblink .6s steps(2, start) infinite; }
+  @keyframes lampblink { to { visibility: hidden; } }
+  .dash-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+  .dash-stat { display: flex; flex-direction: column; background: #0d1217; border-radius: 8px; padding: 6px 8px; }
+  .dash-stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .dash-stat span { font-size: 11px; opacity: .65; }
+  .dash-stat.crit b { color: var(--red); }
+  .dash-bar { display: grid; grid-template-columns: 90px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; }
+  .dash-bar .track { height: 10px; background: #0d1217; border-radius: 5px; overflow: hidden; }
+  .dash-bar i { display: block; height: 100%; background: var(--cyan); transition: width .25s; }
+  .dash-bar.warn i { background: #ffb547; } .dash-bar.crit i { background: var(--red); }
+  .dash-bar.crit b { color: var(--red); }
+  .dash-bar b { text-align: right; font-variant-numeric: tabular-nums; }
+  .dash-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dash-chip { font-size: 12px; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--line); color: #5c6873; }
+  .dash-chip.on { color: var(--cyan); border-color: var(--cyan); }
+  .dash-chip.minor { color: #ffb547; border-color: #7a5520; }
+  .dash-chip.major { color: #fff; background: var(--red); border-color: var(--red); }
+  .dash-weapon { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .dash-weapon .lamp { min-width: 62px; min-height: 24px; }
+  .dash-events { font-size: 12px; opacity: .8; display: flex; flex-direction: column; gap: 2px; }
+  /* --- Page Voyants : annonciateurs façon MFD, toujours dans ce style, couleur du constructeur --- */
+  .page.voy { display: flex; flex-direction: column; gap: 10px; overflow: auto; background: #04070a;
+    background-image: repeating-linear-gradient(0deg, rgba(var(--accent-rgb), .035) 0 1px, transparent 1px 3px);
+    font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  .page.voy > * { flex: none; }
+  .page.tele[hidden], .page.voy[hidden] { display: none; }
+  .voy-status { color: var(--cyan); letter-spacing: .25em; font-size: 12px; text-shadow: 0 0 6px rgba(var(--accent-rgb), .6); }
+  .page.voy-dead .voy-status { color: var(--amber); }
+  .page.voy-dead .voy-board { opacity: .35; filter: grayscale(1); }
+  .voy-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+  .voy-panel { position: relative; padding: 10px; background: rgba(var(--accent-rgb), .025); border: 1px solid rgba(var(--accent-rgb), .22); }
+  .voy-panel::before { content: ""; position: absolute; inset: -1px; pointer-events: none; --c: var(--cyan);
+    background:
+      linear-gradient(var(--c), var(--c)) left top / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) left top / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) right top / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) right top / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) left bottom / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) left bottom / 2px 14px no-repeat,
+      linear-gradient(var(--c), var(--c)) right bottom / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) right bottom / 2px 14px no-repeat; }
+  .voy-panel h2 { margin: 0 0 8px; font-size: 13px; color: var(--cyan); letter-spacing: .22em; text-shadow: 0 0 6px rgba(var(--accent-rgb), .55);
+    padding-bottom: 3px; border-bottom: 1px solid rgba(var(--accent-rgb), .22); }
+  .voy-panel h2::before { content: "▸ "; }
+  .voy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+  .voy-lamp { min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .15); color: rgba(var(--accent-rgb), .28); text-align: center; }
+  .voy-lamp b { font-size: 13px; letter-spacing: .08em; }
+  .voy-lamp small { font-size: 11px; opacity: .85; }
+  .voy-lamp.on { color: var(--green); background: rgba(69, 223, 138, .12); border-color: rgba(69, 223, 138, .55); text-shadow: 0 0 8px rgba(69, 223, 138, .8); }
+  .voy-lamp.info { color: var(--cyan); background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .6); text-shadow: 0 0 8px rgba(var(--accent-rgb), .8); }
+  .voy-lamp.warn { color: var(--amber); background: rgba(245, 181, 60, .13); border-color: rgba(245, 181, 60, .6); text-shadow: 0 0 8px rgba(245, 181, 60, .8); }
+  .voy-lamp.crit { color: #fff; background: rgba(242, 86, 75, .55); border-color: var(--red); text-shadow: 0 0 8px rgba(255, 255, 255, .7); }
+  .voy-lamp.blink { animation: lampblink .6s steps(2, start) infinite; }
+  .voy-instr { grid-column: 1 / -1; }
+  .voy-instr-body { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .voy-compass { width: 170px; height: 170px; flex: none; }
+  .voy-compass .ring { fill: rgba(var(--accent-rgb), .04); stroke: rgba(var(--accent-rgb), .45); stroke-width: 1.5; }
+  .voy-compass .tick { stroke: rgba(var(--accent-rgb), .6); stroke-width: 1.2; }
+  .voy-compass .card { fill: rgba(var(--accent-rgb), .75); font: 12px "Share Tech Mono", ui-monospace, monospace; text-anchor: middle; dominant-baseline: middle; }
+  .voy-compass .card.n { fill: var(--red); }
+  .voy-compass .needle { fill: var(--cyan); }
+  .voy-compass .hdg { fill: var(--cyan); font: 20px "Share Tech Mono", ui-monospace, monospace; text-anchor: middle; filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), .8)); }
+  .voy-instr-col { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+  .voy-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+  .voy-read { display: flex; flex-direction: column; padding: 6px 8px; background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .2);
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+  .voy-read span { font-size: 11px; letter-spacing: .15em; color: rgba(var(--accent-rgb), .7); }
+  .voy-read b { font-size: 26px; color: var(--cyan); text-shadow: 0 0 8px rgba(var(--accent-rgb), .7); font-variant-numeric: tabular-nums; }
+  .voy-read small { font-size: 11px; color: rgba(var(--accent-rgb), .55); }
+  .voy-read.crit b { color: var(--red); text-shadow: 0 0 8px rgba(242, 86, 75, .8); }
+  .voy-gauges { display: flex; flex-direction: column; gap: 6px; }
+  .voy-gauge { display: grid; grid-template-columns: 110px 1fr 60px; gap: 8px; align-items: center; font-size: 12px; letter-spacing: .1em; color: rgba(var(--accent-rgb), .75); }
+  .voy-gauge .track { height: 10px; background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .25);
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+  .voy-gauge i { display: block; height: 100%; background: var(--cyan); box-shadow: 0 0 8px rgba(var(--accent-rgb), .7); }
+  .voy-gauge.warn i { background: var(--amber); } .voy-gauge.crit i { background: var(--red); }
+  .voy-gauge b { text-align: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
+  .voy-gauge.crit b { color: var(--red); }
+  .btn.synced .led { box-shadow: 0 0 0 2px var(--cyan); }
   .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .group h2 {
     margin: 0 0 8px; font-size: 12px; font-weight: 600;
@@ -114,6 +226,9 @@
   .btn.unbound::after { content: "!"; position: absolute; top: 4px; left: 8px; font-weight: 700; color: var(--amber); }
   .led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; }
   .btn.on .led { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  /* Bouton allumé : tout le bouton s'éclaire, comme un voyant de cockpit (pas seulement la petite LED). */
+  .btn.on { background: linear-gradient(rgba(69, 223, 138, .22), rgba(69, 223, 138, .08)); border-color: rgba(69, 223, 138, .7); box-shadow: 0 0 14px rgba(69, 223, 138, .25); }
+  .btn.on .label { color: var(--green); text-shadow: 0 0 8px rgba(69, 223, 138, .7); }
 
   .message { color: var(--muted); padding: 24px; text-align: center; }
   .journal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; }
@@ -365,6 +480,8 @@
   body.mfd .btn.unbound { border-style: dashed; border-color: var(--amber); }
   body.mfd .led { border-radius: 0; width: 16px; height: 4px; }
   body.mfd .btn.on .led { box-shadow: 0 0 8px var(--green); }
+  body.mfd .btn.on { background: linear-gradient(180deg, rgba(69, 223, 138, .26), rgba(69, 223, 138, .08)); border-color: rgba(69, 223, 138, .75); }
+  body.mfd .btn.on .label { color: var(--green); text-shadow: 0 0 10px rgba(69, 223, 138, .8); }
   body.mfd .btn .keys { color: rgba(var(--accent-rgb), .6); }
 
   /* --- Animations ------------------------------------------------------------
@@ -565,6 +682,7 @@
 </header>
 <div id="rotate">Couche ton téléphone pour tout voir</div>
 <div class="infobar" id="info"></div>
+<button id="alarm" type="button" hidden></button>
 <main id="main"><div class="message">Chargement…</div></main>
 <div id="modules-menu" hidden></div>
 <div id="catalog" hidden>
@@ -759,12 +877,23 @@ applyTheme();
 let lastOnBoard;
 let autoTabs = store.get('sc-auto') !== 'off';
 
+// À bord ou non : la télémétrie du jeu (assis dans un vaisseau) prime, plus rapide et plus sûre ;
+// sans elle, l'état lu dans le Game.log sert de secours.
+function boardState(s) {
+  const tele = teleFresh(s);
+  if (!tele) return { onBoard: s.onBoard, ship: s.ship };
+  const st = tele.actor && tele.actor.state, ship = tele.vehicle && tele.vehicle.state;
+  const on = !!(ship && st && st.locomotion === 3);
+  return { onBoard: on, ship: ship ? (ship.class_name || '').replace(/_/g, ' ') : s.ship };
+}
+
 function autoSwitch(s) {
   const prev = lastOnBoard;
-  lastOnBoard = s.onBoard;
-  if (!autoTabs || prev === undefined || s.onBoard === null || s.onBoard === prev) return;
-  const target = s.onBoard ? autoRules.onBoard : autoRules.offBoard;
-  if (target && showPage(target)) toast(s.onBoard ? `À bord du ${s.ship} : onglet ${target}` : `Descendu du vaisseau : onglet ${target}`, 'info');
+  const b = boardState(s);
+  lastOnBoard = b.onBoard;
+  if (!autoTabs || prev === undefined || b.onBoard === null || b.onBoard === prev) return;
+  const target = b.onBoard ? autoRules.onBoard : autoRules.offBoard;
+  if (target && showPage(target)) toast(b.onBoard ? `À bord du ${b.ship} : onglet ${target}` : `Descendu du vaisseau : onglet ${target}`, 'info');
 }
 
 function setAuto(on) {
@@ -816,6 +945,7 @@ function renderInfo(s) {
   bootState = s;
   watchChannel(s);
   autoSwitch(s);
+  teleSync(s);
   themeFromState(s);
   renderJournal(s);
   renderSummary(s);
@@ -1147,6 +1277,7 @@ function makeButton(def, opts = {}) {
     led.className = 'led';
     el.append(led);
     toggles.add(el);
+    if (TELE_LINKS[def.action]) { el.dataset.action = def.action; teleButtons.add(el); }
   }
 
   let down = false;
@@ -1494,6 +1625,438 @@ function releaseAll() {
   api('release');
 }
 
+// --- Télémétrie du jeu (API gRPC locale, lue par le serveur) ------------------
+// Voyants des boutons calés sur l'état réel du vaisseau ; sans télémétrie, le voyant reste celui du panneau.
+const DEPLOYED = v => v === undefined ? null : v === 2 || v === 3;
+const TELE_LINKS = {
+  // Le jeu n'envoie plus le bloc « power » quand tout est coupé : absent veut dire éteint.
+  'spaceship_power/v_power_toggle': d => !!(d.power || {}).powerplants,
+  'spaceship_power/v_power_toggle_thrusters': d => !!(d.power || {}).engines,
+  'spaceship_power/v_power_toggle_shields': d => !!(d.power || {}).shield_generators,
+  'spaceship_power/v_power_toggle_weapons': d => !!(d.power || {}).weapons,
+  'spaceship_movement/v_ifcs_vector_decoupling_toggle': d => d.flight && d.flight.settings ? !(d.flight.settings.ifcs_coupled || {}).active : null,
+  'spaceship_movement/v_toggle_landing_system': d => d.flight && d.flight.state ? DEPLOYED(d.flight.state.gear) : null,
+  'spaceship_movement/v_vtol_toggle': d => d.flight && d.flight.state ? DEPLOYED(d.flight.state.vtol) : null,
+  'spaceship_movement/v_transform_cycle': d => d.flight && d.flight.state ? DEPLOYED(d.flight.state.transformation) : null,
+  'lights_controller/v_lights': d => !!d.lights_enabled,
+};
+const teleButtons = new Set();
+
+// Alarmes tirées de la télémétrie : systèmes coupés, voyant MAJEUR qui dure (au rallumage, un voyant passe
+// quelques secondes en MAJEUR : ce n'est pas une panne), boost critique, réserves et santé basses.
+const MAJOR_DELAY = 10000;
+const majorSince = {};
+const ANNUNCIATORS = { pwr: 'alimentation', wpn: 'armes', thr: 'propulseurs', shld: 'boucliers', cool: 'refroidissement',
+  qdrv: 'moteur quantique', radr: 'radar', prox: 'proximité', hit: 'impact', misl: 'missile' };
+let teleAlarmList = [];
+
+function teleAlarms(data, now) {
+  const out = [];
+  if (!data) return out;
+  const ship = data.vehicle && data.vehicle.state;
+  if (ship) {
+    const pw = ship.power || {};
+    if (!pw.powerplants) out.push('alimentation coupée');
+    else {
+      if (!pw.engines) out.push('moteurs coupés');
+      if (!pw.shield_generators) out.push('boucliers coupés');
+      if (!pw.weapons) out.push('armes coupées');
+    }
+    const ann = ship.annunciators || {};
+    for (const k of Object.keys(ANNUNCIATORS)) {
+      if (ann[k] >= 5) { if (!majorSince[k]) majorSince[k] = now; }
+      else delete majorSince[k];
+      if (majorSince[k] && now - majorSince[k] >= MAJOR_DELAY) out.push('voyant ' + ANNUNCIATORS[k]);
+    }
+    const ins = (ship.flight && ship.flight.instruments) || {};
+    if (ins.boost && ins.boost.critical) out.push('boost critique');
+    if (ins.hydrogen_fuel !== undefined && ins.hydrogen_fuel < 0.15) out.push('hydrogène ' + Math.round(ins.hydrogen_fuel * 100) + ' %');
+    if (ins.quantum_fuel !== undefined && ins.quantum_fuel > 0 && ins.quantum_fuel < 0.15) out.push('carburant quantique ' + Math.round(ins.quantum_fuel * 100) + ' %');
+  }
+  const vit = data.actor && data.actor.vitals;
+  if (vit) {
+    const low = (g, limit) => g && g.max > 0 && (g.current || 0) / g.max < limit;
+    if (low(vit.health, 0.3)) out.push('santé ' + Math.round(vit.health.current / vit.health.max * 100) + ' %');
+    if (low(vit.oxygen, 0.25)) out.push('oxygène bas');
+    if (low(vit.thirst, 0.1)) out.push('soif');
+    if (low(vit.hunger, 0.1)) out.push('faim');
+  }
+  return out;
+}
+
+function teleFresh(s) { return s && s.tele && s.now - s.tele.at < 3000 ? s.tele.data : null; }
+
+function teleSync(s) {
+  const data = teleFresh(s);
+  const ship = data && data.vehicle && data.vehicle.state;
+  for (const el of teleButtons) {
+    if (!el.isConnected) { teleButtons.delete(el); continue; }
+    const v = ship ? TELE_LINKS[el.dataset.action](ship) : null;
+    el.classList.toggle('synced', v !== null);
+    if (v !== null) el.classList.toggle('on', v);
+  }
+  const alarms = teleAlarms(data, s ? s.now : Date.now());
+  if (alarms.join('|') !== teleAlarmList.join('|')) {
+    const fresh = alarms.some(a => !teleAlarmList.includes(a));
+    teleAlarmList = alarms;
+    if (fresh) { buzz(); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+    showAlarms();
+  }
+  if (teleView) teleView(s);
+  if (voyView) voyView(s);
+}
+
+const TELE_ENUMS = {
+  annunciators: ['?', 'normal', 'éteint', 'mineur (clignote)', 'mineur', 'MAJEUR (clignote)', 'MAJEUR'],
+  deploy: ['—', 'rentré', 'sortie…', 'sorti', 'rentrée…'],
+  type: ['?', 'vaisseau', 'véhicule au sol', 'gravlev', 'bateau'],
+  locomotion: ['?', 'à pied', 'EVA', 'assis'],
+  crew_role: ['?', 'pilote', 'tireur', 'équipage'],
+  cm: ['?', 'leurres', 'brouilleurs'],
+  event: ['?', 'apparition', 'mort', 'monte à bord', 'quitte le siège', 'réapparition', 'à terre'],
+  master: ['?', 'navigation', 'SCM', 'furtif'],
+};
+
+function teleText(path, v) {
+  const key = path[path.length - 1], parent = path[path.length - 2];
+  if (typeof v === 'boolean') return v ? 'oui' : 'non';
+  if (typeof v === 'number') {
+    if (parent === 'annunciators') return TELE_ENUMS.annunciators[v] || v;
+    if (['gear', 'vtol', 'transformation'].includes(key)) return TELE_ENUMS.deploy[v] || v;
+    if (key === 'type' && parent === 'state') return TELE_ENUMS.type[v] || v;
+    if (key === 'locomotion') return TELE_ENUMS.locomotion[v] || v;
+    if (key === 'crew_role') return TELE_ENUMS.crew_role[v] || v;
+    if (key === 'mode') return TELE_ENUMS.master[v] || v;
+    if (key === 'type' && /countermeasures/.test(path.join('.'))) return TELE_ENUMS.cm[v] || v;
+    if (Math.abs(v) > 1e30) return '∞';
+    return Number.isInteger(v) ? String(v) : v.toFixed(Math.abs(v) < 10 ? 3 : 1);
+  }
+  return String(v);
+}
+
+function teleRows(obj, path, out) {
+  if (Array.isArray(obj)) obj.forEach((x, i) => teleRows(x, path.concat(String(i + 1)), out));
+  else if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) teleRows(obj[k], path.concat(k), out);
+  else out.push([path, obj]);
+  return out;
+}
+
+let teleView = null;
+let teleTimer = null;
+
+// Tableau de bord : voyants, systèmes, vol, armes et joueur ; « Données brutes » montre tous les champs reçus.
+function buildTele(p, page) {
+  page.classList.add('tele');
+  const head = node('div', 'tele-head');
+  const status = node('b', '', 'Télémétrie : en attente…');
+  const rawBtn = node('button', 'tele-raw-btn', 'Données brutes');
+  head.append(status, rawBtn);
+  const dash = node('div', 'dash');
+  const cols = node('div', 'tele-cols');
+  cols.hidden = true;
+  rawBtn.addEventListener('click', () => { cols.hidden = !cols.hidden; dash.hidden = !cols.hidden; rawBtn.classList.toggle('on', !cols.hidden); });
+  page.append(head, dash, cols);
+
+  // Briques d'affichage, recréées à chaque image (4 par seconde).
+  const card = (title, cls) => { const c = node('div', 'dash-card' + (cls ? ' ' + cls : '')); c.append(node('h2', '', title)); return c; };
+  const bar = (label, frac, text, warn, crit) => {
+    const row = node('div', 'dash-bar');
+    const f = Math.max(0, Math.min(1, frac || 0));
+    const fill = node('i');
+    fill.style.width = (f * 100).toFixed(1) + '%';
+    row.classList.add(f <= crit ? 'crit' : f <= warn ? 'warn' : 'ok');
+    const track = node('div', 'track'); track.append(fill);
+    row.append(node('span', '', label), track, node('b', '', text));
+    return row;
+  };
+  const stat = (label, value, cls) => { const s = node('div', 'dash-stat' + (cls ? ' ' + cls : '')); s.append(node('b', '', value), node('span', '', label)); return s; };
+  const chip = (text, state) => node('span', 'dash-chip ' + state, text);
+  const pct = g => g && g.max > 0 ? (g.current || 0) / g.max : 0;
+  const num = (v, d) => v === undefined || Math.abs(v) > 1e30 ? '—' : v.toFixed(d);
+  const ANN_ORDER = [['pwr', 'PWR'], ['thr', 'THR'], ['shld', 'SHLD'], ['wpn', 'WPN'], ['cool', 'COOL'], ['qdrv', 'QDRV'], ['radr', 'RADR'], ['prox', 'PROX'], ['hit', 'HIT'], ['misl', 'MISL']];
+  const ANN_CLASS = ['unk', 'nominal', 'off', 'minor blink', 'minor', 'major blink', 'major'];
+  const POWER = [['powerplants', 'Alimentation'], ['engines', 'Moteurs'], ['shield_generators', 'Boucliers'], ['weapons', 'Armes'],
+    ['coolers', 'Refroidissement'], ['life_support', 'Survie'], ['sensors', 'Capteurs'], ['shield_emitters', 'Émetteurs']];
+  const IFCS = [['ifcs_coupled', 'Couplé'], ['ifcs_g_safe', 'G-safe'], ['ifcs_esp', 'ESP'], ['ifcs_speed_limiter', 'Limiteur'],
+    ['ifcs_cruise_mode', 'Croisière'], ['ifcs_stability', 'Stabilité'], ['ifcs_proximity_assist', 'Assist. proximité'], ['ifcs_gravity_compensation', 'Compensation G']];
+
+  function drawDash(data, s) {
+    dash.innerHTML = '';
+    const ship = data.vehicle && data.vehicle.state;
+    if (ship) {
+      const ann = ship.annunciators || {};
+      const strip = node('div', 'dash-ann');
+      for (const [k, t] of ANN_ORDER) strip.append(node('span', 'lamp ' + ANN_CLASS[ann[k] || 0], t));
+      dash.append(strip);
+
+      const fl = ship.flight || {}, ins = fl.instruments || {}, st = fl.state || {}, set = fl.settings || {};
+      const vol = card((ship.class_name || 'Vaisseau').replace(/_/g, ' '), 'dash-wide');
+      const stats = node('div', 'dash-stats');
+      stats.append(stat('vitesse m/s', num(ins.speed, 0)), stat('cap', num(ins.heading, 0) + '°'),
+        stat('alt. radar m', num(ins.radar_altitude, 0)), stat('vitesse vert. m/s', num(ins.vertical_speed_indicator, 1)));
+      const g = ins.g_meter || {};
+      stats.append(stat('G (max ' + num(g.max, 1) + ')', num(g.current, 1), g.max && g.current / g.max > 0.8 ? 'crit' : ''));
+      vol.append(stats);
+      vol.append(bar('Hydrogène', ins.hydrogen_fuel, Math.round((ins.hydrogen_fuel || 0) * 100) + ' %', 0.3, 0.15));
+      if (ins.quantum_fuel !== undefined) vol.append(bar('Quantique', ins.quantum_fuel, Math.round(ins.quantum_fuel * 100) + ' %', 0.3, 0.15));
+      const boost = ins.boost || {};
+      vol.append(bar('Boost', boost.reserves, Math.round((boost.reserves || 0) * 100) + ' %' + (boost.engaged ? ' ▲' : ''), 0.3, 0.1));
+      if (ship.shields) vol.append(bar('Boucliers', ship.shields.level, Math.round((ship.shields.level || 0) * 100) + ' %', 0.4, 0.2));
+      if (ship.health !== undefined) vol.append(bar('Coque', ship.health, Math.round(ship.health * 100) + ' %', 0.5, 0.25));
+      const chips = node('div', 'dash-chips');
+      const dep = v => v === 3 ? 'on' : v === 2 || v === 4 ? 'minor' : 'off';
+      if (st.gear !== undefined) chips.append(chip('Train ' + (TELE_ENUMS.deploy[st.gear] || ''), dep(st.gear)));
+      if (st.vtol !== undefined) chips.append(chip('VTOL ' + (TELE_ENUMS.deploy[st.vtol] || ''), dep(st.vtol)));
+      chips.append(chip(st.is_landed ? 'Posé' : 'En vol', st.is_landed ? 'on' : 'off'));
+      if (boost.critical) chips.append(chip('Boost critique', 'major'));
+      for (const [k, t] of IFCS) {
+        const a = set[k];
+        if (!a) continue;
+        chips.append(chip(t, a.active ? 'on' : a.enabled ? 'minor' : 'off'));
+      }
+      vol.append(chips);
+      dash.append(vol);
+
+      const pw = ship.power || {};
+      const sys = card('Systèmes');
+      const grid = node('div', 'dash-chips');
+      for (const [k, t] of POWER) grid.append(chip(t, pw[k] ? 'on' : 'major'));
+      sys.append(grid);
+      dash.append(sys);
+    }
+
+    const w = data.weapons;
+    if (w && (w.weapons || w.countermeasures)) {
+      const arm = card('Armes' + (w.preset_name ? ' · ' + w.preset_name : ''));
+      for (const x of w.weapons || []) {
+        const row = node('div', 'dash-weapon');
+        row.append(node('span', 'lamp ' + (x.ready_to_fire ? 'nominal' : x.is_powered ? 'minor' : 'off'), x.ready_to_fire ? 'PRÊT' : x.is_powered ? 'CHARGE' : 'OFF'),
+          node('span', '', (x.name || '').replace(/_\d+$/, '').replace(/_/g, ' ')));
+        arm.append(row);
+      }
+      const cm = node('div', 'dash-stats');
+      for (const c of w.countermeasures || []) cm.append(stat(TELE_ENUMS.cm[c.type] || 'contre-mesures', String(c.amount || 0), (c.amount || 0) === 0 ? 'crit' : ''));
+      arm.append(cm);
+      if (w.settings) arm.append(chip(w.settings.gimbals_locked ? 'Cardans verrouillés' : 'Cardans libres', w.settings.gimbals_locked ? 'minor' : 'on'));
+      dash.append(arm);
+    }
+
+    const a = data.actor;
+    if (a) {
+      const v = a.vitals || {}, st = a.state || {}, env = a.environment || {};
+      const me = card('Toi');
+      me.append(bar('Santé', pct(v.health), Math.round(pct(v.health) * 100) + ' %', 0.5, 0.3),
+        bar('Oxygène', pct(v.oxygen), Math.round(pct(v.oxygen) * 100) + ' %', 0.5, 0.25),
+        bar('Faim', pct(v.hunger), Math.round(pct(v.hunger) * 100) + ' %', 0.3, 0.1),
+        bar('Soif', pct(v.thirst), Math.round(pct(v.thirst) * 100) + ' %', 0.3, 0.1));
+      const stats = node('div', 'dash-stats');
+      const temp = v.body_temperature || {};
+      stats.append(stat('pouls', num(v.heart_rate, 0)), stat('temp. corps °C', num(temp.current, 1)),
+        stat('temp. ext. °C', num(env.external_temperature, 0)), stat('UEC', st.uec_balance ? Number(st.uec_balance).toLocaleString('fr-FR') : '—'));
+      me.append(stats);
+      const chips = node('div', 'dash-chips');
+      chips.append(chip(TELE_ENUMS.locomotion[st.locomotion || 0] + (st.crew_role ? ' · ' + TELE_ENUMS.crew_role[st.crew_role] : ''), 'on'),
+        chip(env.breathable_atmosphere ? 'Air respirable' : 'Air non respirable', env.breathable_atmosphere ? 'on' : 'major'));
+      if (v.intoxication_level) chips.append(chip('Intoxication ' + v.intoxication_level, 'minor'));
+      me.append(chips);
+      const ev = (s.tele.events || []).slice(-5).reverse();
+      if (ev.length) {
+        const list = node('div', 'dash-events');
+        for (const e of ev) list.append(node('div', '', new Date(e.at).toLocaleTimeString('fr-FR') + ' · ' + (TELE_ENUMS.event[e.type] || e.type)));
+        me.append(list);
+      }
+      dash.append(me);
+    }
+  }
+
+  const prev = new Map();
+  const TITLES = { vehicle: 'Vaisseau', weapons: 'Armes', actor: 'Joueur', events: 'Événements' };
+  function drawRaw(data, s) {
+    const all = Object.assign({}, data, { events: (s.tele.events || []).map(e => Object.assign({}, e, { type: TELE_ENUMS.event[e.type] || e.type, at: new Date(e.at).toLocaleTimeString('fr-FR') })) });
+    cols.innerHTML = '';
+    for (const sec of Object.keys(all)) {
+      const box = node('div', 'tele-sec');
+      box.append(node('h2', '', TITLES[sec] || sec));
+      for (const [path, v] of teleRows(all[sec], [], [])) {
+        const id = sec + '.' + path.join('.');
+        const row = node('div', 'tele-row');
+        const shown = path.filter(x => x !== 'state' && x !== 'flight').join(' › ') || sec;
+        const val = node('b', '', teleText(path, v));
+        if (prev.has(id) && prev.get(id) !== v) val.classList.add('chg');
+        if (path[path.length - 2] === 'annunciators' && v >= 5) val.classList.add('bad');
+        prev.set(id, v);
+        row.append(node('span', '', shown), val);
+        box.append(row);
+      }
+      cols.append(box);
+    }
+  }
+
+  teleView = s => {
+    if (page.hidden) return;
+    const data = teleFresh(s);
+    status.className = data ? 'ok' : 'warn';
+    status.textContent = data ? 'Télémétrie : en direct (' + (s.now - s.tele.at) + ' ms)'
+      : s.teleOn === false ? 'Télémétrie : désactivée (activer-telemetrie.ps1, voir le README)'
+      : s.tele ? 'Télémétrie : plus de nouvelles du jeu' : 'Télémétrie : absente (jeu fermé ou API non activée, voir le README)';
+    if (!data) return;
+    if (cols.hidden) drawDash(data, s); else drawRaw(data, s);
+  };
+  // Page affichée : l'état est relu 4 fois par seconde pour voir ce qui bouge.
+  clearInterval(teleTimer);
+  teleTimer = setInterval(() => { if (!page.hidden && !document.hidden && page.isConnected) api('state', {}, teleSync); }, 250);
+}
+
+// --- Page Voyants : planche d'annonciateurs façon MFD, affichage seul (aucun bouton) -----------------
+let voyView = null;
+let voyTimer = null;
+
+function buildVoyants(p, page) {
+  page.classList.add('voy');
+  const status = node('div', 'voy-status', 'EN ATTENTE DE LA TÉLÉMÉTRIE');
+  const board = node('div', 'voy-board');
+  page.append(status, board);
+
+  const lamp = (text, state, value) => {
+    const l = node('div', 'voy-lamp ' + state);
+    l.append(node('b', '', text));
+    if (value !== undefined) l.append(node('small', '', value));
+    return l;
+  };
+  const panel = (title, lamps) => {
+    const g = node('div', 'voy-panel');
+    g.append(node('h2', '', title));
+    const grid = node('div', 'voy-grid');
+    grid.append(...lamps);
+    g.append(grid);
+    return g;
+  };
+  const ANN_STATE = ['off', 'on', 'off', 'warn blink', 'warn', 'crit blink', 'crit'];
+  const ANN = [['pwr', 'PWR'], ['thr', 'THR'], ['shld', 'SHLD'], ['wpn', 'WPN'], ['cool', 'COOL'], ['qdrv', 'QDRV'], ['radr', 'RADR'], ['prox', 'PROX'], ['hit', 'HIT'], ['misl', 'MISL']];
+  const POWER = [['powerplants', 'ALIM'], ['engines', 'MOTEURS'], ['shield_generators', 'GÉN. BOUCL.'], ['shield_emitters', 'ÉMET. BOUCL.'],
+    ['weapons', 'ARMES'], ['coolers', 'REFROID.'], ['life_support', 'SURVIE'], ['gravity_generators', 'GRAVITÉ'], ['sensors', 'CAPTEURS']];
+  const IFCS = [['ifcs_coupled', 'COUPLÉ'], ['ifcs_g_safe', 'G-SAFE'], ['ifcs_esp', 'ESP'], ['ifcs_speed_limiter', 'LIMITEUR'],
+    ['ifcs_cruise_mode', 'CROISIÈRE'], ['ifcs_stability', 'STABILITÉ'], ['ifcs_proximity_assist', 'ASSIST. PROX.'], ['ifcs_gravity_compensation', 'COMP. G']];
+  // Train, VTOL, wing fold : allumé déployé, clignote en mouvement, éteint rentré.
+  const deploy = (text, v) => v === undefined ? null : lamp(text, v === 3 ? 'on' : v === 2 || v === 4 ? 'warn blink' : 'off', TELE_ENUMS.deploy[v]);
+  const level = (text, frac, warn, crit) => lamp(text, frac <= crit ? 'crit' : frac <= warn ? 'warn' : 'on', Math.round(frac * 100) + ' %');
+  const pct = g => g && g.max > 0 ? (g.current || 0) / g.max : 0;
+  const fmt = (v, d) => v === undefined || !isFinite(v) || Math.abs(v) > 1e30 ? '—' : v.toFixed(d);
+  const readout = (label, value, unit, cls) => {
+    const r = node('div', 'voy-read' + (cls ? ' ' + cls : ''));
+    r.append(node('span', '', label), node('b', '', value), node('small', '', unit || ''));
+    return r;
+  };
+  const gauge = (label, frac, text, warn, crit) => {
+    const f = Math.max(0, Math.min(1, frac || 0));
+    const g = node('div', 'voy-gauge ' + (f <= crit ? 'crit' : f <= warn ? 'warn' : 'ok'));
+    const fill = node('i'); fill.style.width = (f * 100).toFixed(1) + '%';
+    const track = node('div', 'track'); track.append(fill);
+    g.append(node('span', '', label), track, node('b', '', text));
+    return g;
+  };
+  // Compas : rose qui tourne, cap en haut.
+  const compass = heading => {
+    const h = ((heading || 0) % 360 + 360) % 360;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '-60 -60 120 120');
+    svg.setAttribute('class', 'voy-compass');
+    let marks = '<circle r="52" class="ring"/>';
+    for (let a = 0; a < 360; a += 10) {
+      const long = a % 30 === 0;
+      marks += '<line x1="0" y1="' + (long ? -52 : -52) + '" x2="0" y2="' + (long ? -42 : -47) + '" transform="rotate(' + a + ')" class="tick"/>';
+    }
+    for (const [a, l] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'O']]) marks += '<text x="0" y="-30" transform="rotate(' + a + ')" class="' + (l === 'N' ? 'card n' : 'card') + '">' + l + '</text>';
+    svg.innerHTML = '<g transform="rotate(' + (-h) + ')">' + marks + '</g><path d="M0 -58 L-6 -48 L6 -48 Z" class="needle"/><text x="0" y="8" class="hdg">' + Math.round(h).toString().padStart(3, '0') + '°</text>';
+    return svg;
+  };
+  function instruments(ins, boost) {
+    const g = node('div', 'voy-panel voy-instr');
+    g.append(node('h2', '', 'INSTRUMENTS'));
+    const body = node('div', 'voy-instr-body');
+    const reads = node('div', 'voy-reads');
+    const vsi = ins.vertical_speed_indicator;
+    const gm = ins.g_meter || {};
+    reads.append(readout('VITESSE', fmt(ins.speed, 0), 'm/s'),
+      readout('ALT. RADAR', fmt(ins.radar_altitude, 0), 'm'),
+      readout('ALTITUDE', fmt(ins.altitude, 0), 'm'),
+      readout('V. VERTICALE', (vsi > 0.05 ? '▲ ' : vsi < -0.05 ? '▼ ' : '') + fmt(vsi === undefined ? vsi : Math.abs(vsi), 1), 'm/s'),
+      readout('G', fmt(gm.current, 1), 'max ' + fmt(gm.max, 1), gm.max && gm.current / gm.max > 0.8 ? 'crit' : ''));
+    const gauges = node('div', 'voy-gauges');
+    if (ins.hydrogen_fuel !== undefined) gauges.append(gauge('HYDROGÈNE', ins.hydrogen_fuel, Math.round(ins.hydrogen_fuel * 100) + ' %', 0.3, 0.15));
+    if (ins.quantum_fuel !== undefined) gauges.append(gauge('QUANTIQUE', ins.quantum_fuel, Math.round(ins.quantum_fuel * 100) + ' %', 0.3, 0.15));
+    gauges.append(gauge('BOOST', boost.reserves, Math.round((boost.reserves || 0) * 100) + ' %', 0.3, 0.1));
+    if (ins.atmospheric_density !== undefined) gauges.append(gauge('ATMOSPHÈRE', Math.min(1, ins.atmospheric_density / 1.2), fmt(ins.atmospheric_density, 2), -1, -1));
+    const col = node('div', 'voy-instr-col');
+    col.append(reads, gauges);
+    body.append(compass(ins.heading), col);
+    g.append(body);
+    return g;
+  }
+
+  voyView = s => {
+    if (page.hidden) return;
+    const data = teleFresh(s);
+    page.classList.toggle('voy-dead', !data);
+    status.textContent = data ? 'TÉLÉMÉTRIE EN DIRECT' : s.teleOn === false ? 'TÉLÉMÉTRIE DÉSACTIVÉE · VOIR LE README' : s.tele ? 'TÉLÉMÉTRIE PERDUE' : 'TÉLÉMÉTRIE ABSENTE · JEU FERMÉ OU API NON ACTIVÉE';
+    if (!data) return;
+    board.innerHTML = '';
+    const ship = data.vehicle && data.vehicle.state;
+    if (ship) {
+      const ann = ship.annunciators || {}, pw = ship.power || {};
+      const fl = ship.flight || {}, st = fl.state || {}, set = fl.settings || {}, ins = fl.instruments || {}, boost = ins.boost || {};
+      board.append(instruments(ins, boost));
+      board.append(panel('ALERTES', ANN.map(([k, t]) => lamp(t, ANN_STATE[ann[k] || 0]))));
+      // Gravité et capteurs absents n'ont rien d'anormal (le vaisseau peut ne pas en avoir) : voyant éteint, pas rouge.
+      board.append(panel('SYSTÈMES', POWER.map(([k, t]) => lamp(t, pw[k] ? 'on' : k === 'powerplants' || (pw.powerplants && !['gravity_generators', 'sensors'].includes(k)) ? 'crit' : 'off'))));
+      const vol = [deploy('TRAIN', st.gear), deploy('VTOL', st.vtol), deploy('WING FOLD', st.transformation),
+        lamp('POSÉ', st.is_landed ? 'on' : 'off')];
+      for (const [k, t] of IFCS) if (set[k]) vol.push(lamp(t, set[k].active ? 'on' : set[k].enabled ? 'warn' : 'off'));
+      if (set.ifcs_coupled && !set.ifcs_coupled.active) vol.push(lamp('DÉCOUPLÉ', 'warn'));
+      vol.push(lamp('BOOST', boost.critical ? 'crit blink' : boost.engaged ? 'info' : 'off', Math.round((boost.reserves || 0) * 100) + ' %'));
+      vol.push(lamp('PHARES', ship.lights_enabled ? 'info' : 'off'));
+      if (ins.hydrogen_fuel !== undefined) vol.push(level('HYDROGÈNE', ins.hydrogen_fuel, 0.3, 0.15));
+      if (ins.quantum_fuel !== undefined) vol.push(level('QUANTIQUE', ins.quantum_fuel, 0.3, 0.15));
+      board.append(panel('VOL', vol.filter(Boolean)));
+      const def = [];
+      if (ship.shields) def.push(level('BOUCLIERS', ship.shields.level || 0, 0.4, 0.2));
+      if (ship.health !== undefined) def.push(level('COQUE', ship.health, 0.5, 0.25));
+      if (ship.master_mode) def.push(lamp((TELE_ENUMS.master[ship.master_mode.mode] || 'MODE').toUpperCase(), ship.master_mode.spooled ? 'on' : 'warn'));
+      if (def.length) board.append(panel('DÉFENSE (5.0)', def));
+    }
+    const w = data.weapons;
+    if (w && (w.weapons || w.countermeasures)) {
+      const cmb = (w.weapons || []).map((x, i) => lamp('ARME ' + (i + 1), x.ready_to_fire ? 'on' : x.is_powered ? 'warn' : 'off',
+        (x.name || '').replace(/_\d+$/, '').split('_').slice(1).join(' ')));
+      for (const c of w.countermeasures || []) cmb.push(lamp(c.type === 1 ? 'LEURRES' : 'BROUILL.', (c.amount || 0) === 0 ? 'crit' : 'info', String(c.amount || 0)));
+      if (w.settings) cmb.push(lamp('CARDANS', w.settings.gimbals_locked ? 'warn' : 'info', w.settings.gimbals_locked ? 'verrouillés' : 'libres'));
+      board.append(panel('COMBAT', cmb));
+    }
+    const a = data.actor;
+    if (a) {
+      const v = a.vitals || {}, env = a.environment || {};
+      const me = [level('SANTÉ', pct(v.health), 0.5, 0.3), level('OXYGÈNE', pct(v.oxygen), 0.5, 0.25),
+        level('FAIM', pct(v.hunger), 0.3, 0.1), level('SOIF', pct(v.thirst), 0.3, 0.1),
+        lamp('AIR', env.breathable_atmosphere ? 'on' : 'crit', env.breathable_atmosphere ? 'respirable' : 'non respirable')];
+      if (v.intoxication_level) me.push(lamp('INTOX', 'warn', String(v.intoxication_level)));
+      board.append(panel('PILOTE', me));
+    }
+  };
+  clearInterval(voyTimer);
+  voyTimer = setInterval(() => { if (!page.hidden && !document.hidden && page.isConnected) api('state', {}, teleSync); }, 250);
+}
+
+// Bandeau d'alarme visible sur toutes les pages : alarmes calculées depuis la télémétrie du jeu.
+function showAlarms() {
+  const bar = document.getElementById('alarm');
+  bar.hidden = !teleAlarmList.length;
+  if (!bar.hidden) {
+    bar.textContent = '⚠ Attention : ' + teleAlarmList.join(' · ');
+    bar.append(node('small', '', 'télémétrie du jeu'));
+  }
+}
+
 // --- Téléphone : pages en colonnes -------------------------------------------
 const NAV_ICONS = {
   'Vol': '<path d="M12 3l3 9 6 4v2l-6-2-1 4 2 1v1l-4-1-4 1v-1l2-1-1-4-6 2v-2l6-4z"/>',
@@ -1507,6 +2070,8 @@ const NAV_ICONS = {
   'Minage': '<path d="M4 20l9-9M14 4c3 0 6 3 6 6l-3-1-4-4zM11 13l-2-2"/>',
   'Recyclage': '<path d="M7 7l3-4 3 4M17 12l2 4-5 1M7 17l-4-1 2-5"/><path d="M10 3l-4 7M19 16H11M5 11l4 6"/>',
   'Caméra': '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  'Voyants': '<rect x="3" y="4" width="7" height="6"/><rect x="14" y="4" width="7" height="6"/><rect x="3" y="14" width="7" height="6"/><rect x="14" y="14" width="7" height="6"/>',
+  'Télémétrie': '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   'VR': '<rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8.5" cy="12" r="1.8"/><circle cx="15.5" cy="12" r="1.8"/>',
   'Emotes': '<circle cx="12" cy="12" r="9"/><path d="M9 10v.5M15 10v.5M8 15c2.5 2.5 5.5 2.5 8 0"/>',
   'Perso': '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/>',
@@ -1932,6 +2497,8 @@ function renderJournal(s) {
 
 function buildPhonePage(p, page) {
   if (p.special === 'journal') return buildJournal(p, page);
+  if (p.special === 'telemetrie') return buildTele(p, page);
+  if (p.special === 'voyants') return buildVoyants(p, page);
   if (p.name === 'Énergie' && buildEnergy(p, page)) return;
   if (p.name === 'Caméra' && buildCamera(p, page)) return;
   if ((p.special === 'emotes' || p.name === 'Emotes') && buildEmotes(p, page)) return;
@@ -1991,7 +2558,9 @@ function render(layout) {
     const page = document.createElement('section');
     page.className = 'page';
     page.hidden = true;
-    if (phone) buildPhonePage(p, page);
+    if (p.special === 'telemetrie') buildTele(p, page);
+    else if (p.special === 'voyants') buildVoyants(p, page);
+    else if (phone) buildPhonePage(p, page);
     else if (p.special === 'journal') buildJournal(p, page);
     else for (const g of p.groups) {
       const group = document.createElement('div');
@@ -2013,6 +2582,8 @@ function render(layout) {
     tabs.append(tab);
     return { page, tab };
   });
+
+  showAlarms();
 
   let current = -1;
   function show(i) {
@@ -2052,6 +2623,7 @@ phoneMq.addEventListener('change', () => {
   render(lastLayout);
 });
 document.getElementById('release').addEventListener('click', releaseAll);
+document.getElementById('alarm').addEventListener('click', () => showPage('Télémétrie'));
 document.getElementById('auto').addEventListener('click', () => {
   setAuto(!autoTabs);
   toast(autoTabs ? 'Onglet automatique activé' : 'Onglet automatique désactivé', 'info');

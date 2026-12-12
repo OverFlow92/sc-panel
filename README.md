@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.4.0 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.5.0 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -114,7 +114,7 @@ Quand tu montes à bord d'un vaisseau, la tablette passe sur l'onglet **Vol**. Q
 
 Pour choisir d'autres onglets, modifie la ligne `"auto"` de `layout.json` : `{ "onBoard": "Vol", "offBoard": "Emotes" }`.
 
-Le jeu n'écrit rien quand tu t'assois dans un siège, seulement quand tu quittes le siège pilote. L'onglet ne peut donc pas suivre tes allers-retours entre le siège et la soute.
+Le jeu n'écrit rien quand tu t'assois dans un siège, seulement quand tu quittes le siège pilote. L'onglet ne peut donc pas suivre tes allers-retours entre le siège et la soute. Avec la [télémétrie](#télémétrie-du-jeu-facultative) activée, l'onglet suit au contraire le siège pilote en temps réel, et le journal ne sert plus que de secours.
 
 Le journal est trouvé automatiquement s'il est dans un emplacement d'installation habituel ou dans un dossier noté par le lanceur RSI, pour chaque canal installé (voir « PTU, EPTU et autres canaux du jeu »). Sinon, indique son chemin :
 
@@ -123,6 +123,35 @@ Lancer.bat -GameLog "D:\Jeux\Roberts Space Industries\StarCitizen\LIVE\Game.log"
 ```
 
 Les textes reconnus sont ceux du jeu en français. Les noms de stations connus sont traduits (Port Tressler, CRU-L1 Ambitious Dream…). Les autres s'affichent sous une forme approchée, avec le code brut au survol. Tu peux compléter la liste `STATIONS` au début du script de `panel.html`.
+
+## Télémétrie du jeu (facultative)
+
+Star Citizen (version 4.10) peut ouvrir sur ton PC une petite interface locale qui décrit l'état de ton vaisseau et de ton personnage : alimentation, moteurs, boucliers, armes, train, vitesse, altitude, carburant, santé… SC Panel sait la lire avec son serveur Windows (`Lancer.bat`), sans rien installer de plus. **Elle est désactivée par défaut.** Sans elle, le panneau marche exactement comme avant, avec le `Game.log`.
+
+Ce qu'elle ajoute :
+
+- **Boutons éclairés selon l'état réel** du vaisseau (alimentation, moteurs, boucliers, armes, découplé, train, DAV, ailes, phares), même si tu les changes au clavier ou au joystick.
+- **Alarmes** dans un bandeau rouge visible sur tous les onglets : système coupé, voyant majeur, boost critique, hydrogène ou carburant quantique bas, santé, oxygène, soif ou faim basses.
+- Onglet **Télémétrie** (tableau de bord, et données brutes) et onglet **Voyants** (panneau d'annonciateurs façon MFD, avec compas, vitesse, altitudes, vitesse verticale, G et jauges). Les deux s'ajoutent depuis le menu des onglets facultatifs.
+- **Onglet automatique** plus précis : il suit le siège pilote en direct.
+
+### Activer
+
+1. Double-clique sur **`Activer-telemetrie.bat`**. Il pose la variable d'environnement `GRPC_CLIENT_SERVER_ENABLED=true` pour ton compte Windows, et ajoute `"telemetrie": 2942` dans `perso/config.json`.
+2. **Quitte complètement le launcher RSI** : clic droit sur son icône près de l'horloge, puis Quitter. Fermer la fenêtre ne suffit pas, car le launcher ne relit pas les variables d'environnement tant qu'il tourne.
+3. Relance le launcher, puis le jeu, puis SC Panel (`Lancer.bat`).
+
+L'onglet **Télémétrie** indique « en direct » quand tout marche. **`Desactiver-telemetrie.bat`** fait l'inverse : il retire la variable et coupe la lecture. Là aussi, quitte complètement le launcher puis relance-le.
+
+### Ce que fait SC Panel, et ce qu'il ne fait pas
+
+- **Lecture seule.** Le panneau lit l'état que le jeu publie sur `127.0.0.1:2942` : rien ne sort de ton PC, et aucune commande n'est envoyée au jeu par cette voie. Les boutons passent toujours par le clavier, comme avant.
+- Le jeu ne publie ni l'énergie attribuée à chaque module, ni le pourcentage des boucliers, ni l'état de la coque.
+- La télémétrie dépend du jeu : un patch peut la retirer ou la changer. Elle était par exemple absente d'un build PTU 5.0 de décembre 2026. Le panneau retombe alors simplement sur le `Game.log`.
+
+> **Avertissement.** Cette interface locale n'est pas documentée par Cloud Imperium Games, qui n'a pris aucune position publique sur son usage par des outils tiers. SC Panel se contente de la lire, et ne modifie ni le jeu ni ses fichiers pour cela. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
+
+Les noms et numéros des champs viennent du jeu lui-même. Merci à **SpartanWolf723**, dont le travail de documentation de cette interface a servi de référence. SC Panel n'embarque aucun de ses fichiers.
 
 ## Onglet Caméra
 
@@ -296,7 +325,7 @@ Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé a
 - `token.txt` : ton jeton (le favori de ta tablette en dépend).
 - `cert.pfx` : ton certificat HTTPS (sous Linux : `cert.pem` et `key.pem`).
 - `sauvegardes/` : les copies de `actionmaps.xml` faites avant chaque écriture des raccourcis dans le jeu.
-- `config.json` (facultatif) : l'emplacement du jeu, si le panneau ne le trouve pas tout seul. Il accepte le dossier `StarCitizen` (tous ses canaux), un dossier de canal ou un `Game.log`, et prime sur la recherche automatique. Mets des `/` ou double les `\` :
+- `config.json` (facultatif) : l'emplacement du jeu, si le panneau ne le trouve pas tout seul. Il accepte le dossier `StarCitizen` (tous ses canaux), un dossier de canal ou un `Game.log`, et prime sur la recherche automatique. Il peut aussi contenir `"telemetrie"` (voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)). Mets des `/` ou double les `\` :
 
 ```json
 { "jeu": "D:/Jeux/Roberts Space Industries/StarCitizen" }

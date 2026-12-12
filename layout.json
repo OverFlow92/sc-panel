@@ -353,6 +353,18 @@
       ]
     },
     {
+      "name": "Télémétrie",
+      "optional": true,
+      "special": "telemetrie",
+      "groups": []
+    },
+    {
+      "name": "Voyants",
+      "optional": true,
+      "special": "voyants",
+      "groups": []
+    },
+    {
       "name": "Journal",
       "special": "journal",
       "groups": [

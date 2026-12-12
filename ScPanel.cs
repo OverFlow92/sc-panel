@@ -581,7 +581,9 @@ public static class ScPanel
     {
         lock (StateGate)
         {
-            return "{\"log\":" + (LogPath != null ? "true" : "false")
+            return "{\"tele\":" + (TeleJson == null ? "null" : "{\"at\":" + TeleAt + ",\"data\":" + TeleJson + ",\"events\":[" + string.Join(",", TeleEvents) + "]}")
+                + ",\"teleOn\":" + (TelePort > 0 ? "true" : "false")
+                + ",\"log\":" + (LogPath != null ? "true" : "false")
                 + ",\"channel\":" + Json(Channel) + ",\"gameVersion\":" + Json(GameVersion)
                 + ",\"location\":" + Json(Location) + ",\"locationAt\":" + LocationAt
                 + ",\"jurisdiction\":" + Json(Jurisdiction) + ",\"jurisdictionAt\":" + JurisdictionAt
@@ -623,6 +625,304 @@ public static class ScPanel
         return sb.Append('"').ToString();
     }
 
+    // --- Télémétrie du jeu (gRPC local de Star Citizen, facultative) ---------------------------------
+    // Le jeu expose 127.0.0.1:2942 quand la variable d'environnement GRPC_CLIENT_SERVER_ENABLED=true est posée
+    // (LIVE 4.10.x). Client minimal sans dépendance : HTTP/2 en clair, un seul appel en LECTURE SEULE
+    // (TelemetryStream). Aucun appel qui agit sur le jeu (TriggerGameAction) n'est jamais envoyé.
+    public static int TelePort = 0;           // perso\config.json "telemetrie" : 2942 pour l'activer (activer-telemetrie.ps1) ; 0 = désactivée (défaut)
+    static string TeleJson;                   // dernier état décodé (objet JSON)
+    static long TeleAt;                       // heure de réception (ms depuis 1970)
+    static readonly List<string> TeleEvents = new List<string>();   // derniers événements { "type": n, "at": ms }
+    const string TeleMethod = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream";
+
+    // Schéma des messages (sc_telemetry_v1.proto) : "numéro nom genre [type]" ; genres : m message, s texte,
+    // b booléen, e énumération (nombre), u entier, i entier signé 32 bits, f flottant ; préfixe r = répété.
+    static readonly Dictionary<string, string> TeleSchema = new Dictionary<string, string> {
+        { "Resp", "3 vehicle m Vehicle;4 weapons m Weapons;6 actor m Actor" },
+        { "Vehicle", "2 state m VState" },
+        { "VState", "1 name s;2 class_name s;3 manufacturer s;4 type e;5 lights_enabled b;6 doors m Doors;7 annunciators m Ann;8 flight m Flight;9 power m Power;10 shields m Shields;11 health f;12 master_mode m Master" },
+        { "Doors", "1 open_state e;2 lock_state e" },
+        { "Ann", "1 pwr e;2 wpn e;3 thr e;4 shld e;5 cool e;6 qdrv e;7 radr e;8 prox e;9 hit e;10 misl e" },
+        { "Flight", "1 state m FState;2 settings m FSet;3 instruments m Instr" },
+        { "FState", "1 is_landed b;2 gear e;3 vtol e;4 transformation e" },
+        { "Av", "1 enabled b;2 active b" },
+        { "FSet", "1 ifcs_coupled m Av;2 ifcs_esp m Av;3 ifcs_gravity_compensation m Av;4 ifcs_g_safe m Av;5 ifcs_cruise_mode m Av;6 ifcs_spacebreak_enables_boost b;7 ifcs_speed_limiter m Av;8 ifcs_proximity_assist m Av;9 ifcs_proximity_assist_landing m Av;10 ifcs_stability m Av;11 ifcs_core m Av;12 advanced_hud_enabled_scm b;13 advanced_hud_enabled_nav b;14 advanced_hud_labels b;15 course_prediction b;16 ifcs_wind_compensation m Av;17 ifcs_g_safe_disabled_by_boost b;18 ifcs_command_behaviour m Av;19 flight_light_amplification b" },
+        { "Instr", "1 speed f;2 hydrogen_fuel f;3 quantum_fuel f;4 g_meter m Gauge;5 boost m Boost;6 altitude f;7 radar_altitude f;8 vertical_speed_indicator f;9 atmospheric_density f;10 heading f" },
+        { "Gauge", "1 current f;2 max f" },
+        { "Boost", "1 engaged b;2 output f;3 reserves f;4 critical b" },
+        { "Power", "1 powerplants b;2 engines b;3 weapons b;4 coolers b;5 life_support b;6 gravity_generators b;7 sensors b;8 shield_generators b;9 shield_emitters b" },
+        { "Shields", "1 level f;2 faces rf" },
+        { "Master", "1 mode e;2 spooled b" },
+        { "Weapons", "1 settings m WSet;2 preset_index u;3 preset_name s;4 weapons rm Weapon;5 countermeasures rm CM" },
+        { "WSet", "1 fallback_convergence_distance b;2 magnified_ui b;3 precision_lines b;4 staggered_fire b;5 use_lag_pips b;6 use_single_pips b;7 use_fading_pips b;8 gimbals_locked b" },
+        { "Weapon", "1 name s;2 is_powered b;3 ready_to_fire b;4 contained_in_preset b" },
+        { "CM", "1 type e;2 amount u" },
+        { "Events", "1 events rm Event" },
+        { "Event", "1 type e" },
+        { "Actor", "1 vitals m Vitals;2 state m AState;3 environment m Env" },
+        { "Vitals", "1 health m Gauge;2 oxygen m Gauge;3 hunger m Gauge;4 thirst m Gauge;5 body_temperature m Gauge;7 heart_rate f;8 gravity f;9 pressure f;10 intoxication_level i" },
+        { "AState", "1 locomotion e;2 crew_role e;3 seat_name s;4 uec_balance u" },
+        { "Env", "1 external_temperature f;2 ambient_radiation_rate f;3 breathable_atmosphere b" },
+    };
+
+    class TeleField { public string Name, Kind, Type; public bool Rep; }
+    static readonly Dictionary<string, Dictionary<int, TeleField>> TeleTypes = TeleCompile();
+
+    static Dictionary<string, Dictionary<int, TeleField>> TeleCompile()
+    {
+        var all = new Dictionary<string, Dictionary<int, TeleField>>();
+        foreach (var kv in TeleSchema)
+        {
+            var map = new Dictionary<int, TeleField>();
+            foreach (string spec in kv.Value.Split(';'))
+            {
+                string[] p = spec.Split(' ');
+                var f = new TeleField { Name = p[1], Kind = p[2], Type = p.Length > 3 ? p[3] : null };
+                if (f.Kind.StartsWith("r")) { f.Rep = true; f.Kind = f.Kind.Substring(1); }
+                map[int.Parse(p[0])] = f;
+            }
+            all[kv.Key] = map;
+        }
+        return all;
+    }
+
+    static ulong TeleVarint(byte[] b, ref int i)
+    {
+        ulong v = 0;
+        for (int s = 0; s < 64; s += 7)
+        {
+            byte c = b[i++];
+            v |= (ulong)(c & 0x7F) << s;
+            if (c < 0x80) return v;
+        }
+        throw new InvalidDataException("varint trop long");
+    }
+
+    static string TeleNum(float f)
+    {
+        if (float.IsNaN(f) || float.IsInfinity(f)) return "null";
+        return f.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // Décode un message protobuf selon le schéma et l'écrit en JSON. Les champs inconnus sont sautés.
+    static void TeleDecode(byte[] b, int start, int end, string type, StringBuilder sb)
+    {
+        Dictionary<int, TeleField> map;
+        TeleTypes.TryGetValue(type, out map);
+        var single = new List<KeyValuePair<string, string>>();
+        var lists = new Dictionary<string, List<string>>();
+        int i = start;
+        while (i < end)
+        {
+            ulong key = TeleVarint(b, ref i);
+            int num = (int)(key >> 3), wire = (int)(key & 7);
+            TeleField f = null;
+            if (map != null) map.TryGetValue(num, out f);
+            string val = null;
+            if (wire == 0)
+            {
+                ulong v = TeleVarint(b, ref i);
+                if (f != null) val = f.Kind == "b" ? (v != 0 ? "true" : "false") : f.Kind == "i" ? ((int)(long)v).ToString() : v.ToString();
+            }
+            else if (wire == 5)
+            {
+                if (f != null) val = TeleNum(BitConverter.ToSingle(b, i));
+                i += 4;
+            }
+            else if (wire == 1) i += 8;
+            else if (wire == 2)
+            {
+                int n = (int)TeleVarint(b, ref i);
+                if (f != null)
+                {
+                    if (f.Kind == "s") val = Json(Encoding.UTF8.GetString(b, i, n));
+                    else if (f.Kind == "m") { var sub = new StringBuilder(); TeleDecode(b, i, i + n, f.Type, sub); val = sub.ToString(); }
+                    else if (f.Kind == "f")   // flottants répétés « packed »
+                    {
+                        List<string> l;
+                        if (!lists.TryGetValue(f.Name, out l)) lists[f.Name] = l = new List<string>();
+                        for (int k = i; k + 4 <= i + n; k += 4) l.Add(TeleNum(BitConverter.ToSingle(b, k)));
+                    }
+                }
+                i += n;
+            }
+            else throw new InvalidDataException("type de champ " + wire);
+            if (f == null || val == null) continue;
+            if (f.Rep)
+            {
+                List<string> l;
+                if (!lists.TryGetValue(f.Name, out l)) lists[f.Name] = l = new List<string>();
+                l.Add(val);
+            }
+            else single.Add(new KeyValuePair<string, string>(f.Name, val));
+        }
+        if (i != end) throw new InvalidDataException("message tronque");
+        sb.Append('{');
+        bool first = true;
+        foreach (var kv in single) { if (!first) sb.Append(','); first = false; sb.Append('"').Append(kv.Key).Append("\":").Append(kv.Value); }
+        foreach (var kv in lists) { if (!first) sb.Append(','); first = false; sb.Append('"').Append(kv.Key).Append("\":[").Append(string.Join(",", kv.Value)).Append(']'); }
+        sb.Append('}');
+    }
+
+    static void TeleMessage(byte[] b, int start, int len)
+    {
+        var sb = new StringBuilder();
+        TeleDecode(b, start, start + len, "Resp", sb);
+        long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        // Les événements (apparition, mort, siège…) n'arrivent qu'une fois : ils sont gardés à part.
+        var ev = new List<string>();
+        int i = start, end = start + len;
+        while (i < end)
+        {
+            ulong key = TeleVarint(b, ref i);
+            int wire = (int)(key & 7);
+            if (wire == 0) { TeleVarint(b, ref i); continue; }
+            if (wire == 5) { i += 4; continue; }
+            if (wire == 1) { i += 8; continue; }
+            int n = (int)TeleVarint(b, ref i);
+            if ((key >> 3) == 5)
+                for (int k = i; k < i + n; )
+                {
+                    ulong k2 = TeleVarint(b, ref k);
+                    int n2 = (int)TeleVarint(b, ref k);
+                    if ((k2 >> 3) == 1) { var e = new StringBuilder(); TeleDecode(b, k, k + n2, "Event", e); ev.Add(e.ToString().TrimEnd('}') + ",\"at\":" + now + "}"); }
+                    k += n2;
+                }
+            i += n;
+        }
+        lock (StateGate)
+        {
+            TeleJson = sb.ToString();
+            TeleAt = now;
+            foreach (string e in ev) { TeleEvents.Add(e); if (TeleEvents.Count > 20) TeleEvents.RemoveAt(0); }
+        }
+    }
+
+    static void TeleFrame(Stream s, int type, int flags, int stream, byte[] payload)
+    {
+        var f = new byte[9 + payload.Length];
+        f[0] = (byte)(payload.Length >> 16); f[1] = (byte)(payload.Length >> 8); f[2] = (byte)payload.Length;
+        f[3] = (byte)type; f[4] = (byte)flags;
+        f[5] = (byte)(stream >> 24); f[6] = (byte)(stream >> 16); f[7] = (byte)(stream >> 8); f[8] = (byte)stream;
+        Buffer.BlockCopy(payload, 0, f, 9, payload.Length);
+        s.Write(f, 0, f.Length);
+    }
+
+    static byte[] TeleU32(uint v) { return new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v }; }
+
+    static void TeleReadFull(Stream s, byte[] b, int len)
+    {
+        for (int done = 0; done < len; )
+        {
+            int r = s.Read(b, done, len - done);
+            if (r <= 0) throw new EndOfStreamException();
+            done += r;
+        }
+    }
+
+    // Une session : connexion, appel TelemetryStream, lecture jusqu'à la fin du flux ou la coupure.
+    static bool TeleSession()
+    {
+        using (var tcp = new TcpClient())
+        {
+            var ar = tcp.BeginConnect(IPAddress.Loopback, TelePort, null, null);
+            if (!ar.AsyncWaitHandle.WaitOne(1000) || !tcp.Connected) return false;
+            tcp.EndConnect(ar);
+            tcp.NoDelay = true;
+            var s = tcp.GetStream();
+            s.ReadTimeout = 30000;
+
+            var hello = new MemoryStream();
+            byte[] preface = Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+            hello.Write(preface, 0, preface.Length);
+            TeleFrame(hello, 4, 0, 0, new byte[] { 0, 2, 0, 0, 0, 0, 0, 4, 0x7F, 0xFF, 0xFF, 0xFF });   // pas de push, grande fenêtre
+            TeleFrame(hello, 8, 0, 0, TeleU32(0x7FFF0000));                                             // fenêtre de connexion
+            // En-têtes HPACK sans compression : POST, http, chemin, hôte, application/grpc, te: trailers.
+            var h = new MemoryStream();
+            Action<byte[]> put = x => h.Write(x, 0, x.Length);
+            Action<string> str = x => { byte[] t = Encoding.ASCII.GetBytes(x); h.WriteByte((byte)t.Length); put(t); };
+            h.WriteByte(0x83); h.WriteByte(0x86);
+            h.WriteByte(0x04); str(TeleMethod);
+            h.WriteByte(0x01); str("127.0.0.1:" + TelePort);
+            h.WriteByte(0x0F); h.WriteByte(0x10); str("application/grpc");
+            h.WriteByte(0x00); str("te"); str("trailers");
+            TeleFrame(hello, 1, 4, 1, h.ToArray());
+            TeleFrame(hello, 0, 1, 1, new byte[5]);   // requête vide, fin du flux montant
+            byte[] first = hello.ToArray();
+            s.Write(first, 0, first.Length);
+
+            var buf = new MemoryStream();
+            var head = new byte[9];
+            long unacked = 0;
+            bool announced = false;
+            while (true)
+            {
+                TeleReadFull(s, head, 9);
+                int len = (head[0] << 16) | (head[1] << 8) | head[2], type = head[3], flags = head[4];
+                int stream = ((head[5] & 0x7F) << 24) | (head[6] << 16) | (head[7] << 8) | head[8];
+                if (len > (1 << 24)) throw new InvalidDataException("trame trop grande");
+                var p = new byte[len];
+                TeleReadFull(s, p, len);
+                if (type == 0 && stream == 1)                     // DATA
+                {
+                    int pad = (flags & 0x8) != 0 ? p[0] + 1 : 0;
+                    buf.Write(p, (flags & 0x8) != 0 ? 1 : 0, len - pad);
+                    byte[] all = buf.GetBuffer();
+                    int pos = 0, have = (int)buf.Length;
+                    while (have - pos >= 5)
+                    {
+                        int mlen = (all[pos + 1] << 24) | (all[pos + 2] << 16) | (all[pos + 3] << 8) | all[pos + 4];
+                        if (have - pos - 5 < mlen) break;
+                        if (all[pos] == 0)
+                        {
+                            try { TeleMessage(all, pos + 5, mlen); }
+                            catch (Exception e) { Log("telemetrie : message illisible (" + e.Message + ")"); }
+                            if (!announced) { announced = true; Log("telemetrie : donnees du jeu recues"); }
+                        }
+                        pos += 5 + mlen;
+                    }
+                    var rest = new MemoryStream();
+                    rest.Write(all, pos, have - pos);
+                    buf = rest;
+                    unacked += len;
+                    if (unacked > (1 << 20))
+                    {
+                        TeleFrame(s, 8, 0, 0, TeleU32((uint)unacked));
+                        TeleFrame(s, 8, 0, 1, TeleU32((uint)unacked));
+                        unacked = 0;
+                    }
+                    if ((flags & 1) != 0) return true;
+                }
+                else if (type == 1 && stream == 1 && (flags & 1) != 0) return true;   // en-têtes de fin
+                else if (type == 3 || type == 7) return true;                          // RST_STREAM, GOAWAY
+                else if (type == 4 && (flags & 1) == 0) TeleFrame(s, 4, 1, 0, new byte[0]);   // SETTINGS → accusé
+                else if (type == 6 && (flags & 1) == 0) TeleFrame(s, 6, 1, 0, p);             // PING → réponse
+            }
+        }
+    }
+
+    static void TeleLoop()
+    {
+        bool connected = false;
+        while (true)
+        {
+            if (TelePort > 0)
+            {
+                try
+                {
+                    if (TeleSession()) connected = true;
+                }
+                catch (Exception) { }
+                if (connected)
+                {
+                    connected = false;
+                    Log("telemetrie : flux du jeu ferme, nouvel essai dans 3 s");
+                }
+            }
+            Thread.Sleep(3000);
+        }
+    }
+
     // --- HTTP ----------------------------------------------------------------
 
     public static void Start(string root, int port, string token, bool dryRun, bool localOnly, string logPath)
@@ -659,6 +959,10 @@ public static class ScPanel
         });
         watchdog.IsBackground = true;
         watchdog.Start();
+
+        var tele = new Thread(TeleLoop);
+        tele.IsBackground = true;
+        tele.Start();
     }
 
     // Seconde adresse en HTTPS : le navigateur n'autorise le maintien de l'écran que sur une adresse sécurisée.
