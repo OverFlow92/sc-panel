@@ -95,6 +95,8 @@
   .phone #alarm:not([hidden]) ~ main { padding-top: 50px; }
   /* Le début (nombre et première alarme) reste toujours lisible ; la suite se coupe à droite, la liste complète est dans Télémétrie. */
   #alarm .al-txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #alarm.open .al-txt { white-space: normal; }
+  .phone #alarm.open { height: auto; min-height: 44px; padding-block: 6px; }
   #alarm.stats { background: #0d141c; color: var(--cyan); animation: none; font-family: "Share Tech Mono", ui-monospace, Consolas, monospace;
     font-weight: 400; font-size: 15px; letter-spacing: 0; text-transform: none; border-bottom: 1px solid rgba(var(--accent-rgb), .3); }
   #alarm.stats small { color: #a7b8c8; }
@@ -1912,8 +1914,6 @@ function buildTele(p, page) {
 
   function drawDash(data, s) {
     let html = '';
-    if (teleAlarmList.length) html += `<section class="pan p-al"><h2>ALARMES<i>${teleAlarmList.length}</i></h2><div class="alist">`
-      + teleAlarmList.map(a => `<div>⚠ ${esc(a)}</div>`).join('') + '</div></section>';
     const ship = data.vehicle && data.vehicle.state;
     if (ship) {
       const ann = ship.annunciators || {}, pw = ship.power || {};
@@ -2161,8 +2161,9 @@ function showAlarms(s) {
   if (bar.hidden) return;
   bar.textContent = '';
   bar.classList.toggle('stats', !n);
+  if (!n) bar.classList.remove('open');
   if (n) {
-    bar.append(node('span', 'al-txt', '⚠ ' + (n > 1 ? n + ' alarmes : ' : '') + teleAlarmList.join(' · ')), node('small', '', 'voir ›'));
+    bar.append(node('span', 'al-txt', '⚠ ' + (n > 1 ? n + ' alarmes : ' : '') + teleAlarmList.join(' · ')), node('small', '', n > 1 ? (bar.classList.contains('open') ? 'replier' : 'tout voir') : ''));
     bar.title = teleAlarmList.join('\n');
     return;
   }
@@ -2763,7 +2764,11 @@ phoneMq.addEventListener('change', () => {
   render(lastLayout);
 });
 document.getElementById('release').addEventListener('click', releaseAll);
-document.getElementById('alarm').addEventListener('click', () => showPage('Télémétrie'));
+// Toucher le bandeau déplie la liste complète des alarmes (ou ouvre Télémétrie s'il n'y en a pas).
+document.getElementById('alarm').addEventListener('click', e => {
+  const bar = e.currentTarget;
+  if (bar.classList.contains('stats')) showPage('Télémétrie'); else { bar.classList.toggle('open'); showAlarms(); }
+});
 document.getElementById('auto').addEventListener('click', () => {
   setAuto(!autoTabs);
   toast(autoTabs ? 'Onglet automatique activé' : 'Onglet automatique désactivé', 'info');
