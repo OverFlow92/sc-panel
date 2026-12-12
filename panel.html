@@ -305,6 +305,20 @@
   .btn.unbound { border-style: dashed; border-color: var(--amber); }
   .btn.unbound::after { content: "!"; position: absolute; top: 4px; left: 8px; font-weight: 700; color: var(--amber); }
   .led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; }
+  /* Compteur lu dans la télémétrie (leurres restants, armes prêtes), en haut à gauche du bouton. */
+  .tbadge { position: absolute; top: 5px; left: 7px; min-width: 1.6em; padding: 0 5px; border-radius: 4px; font: 700 18px/1.25 "Share Tech Mono", ui-monospace, monospace;
+    text-align: center; color: var(--cyan); background: rgba(var(--accent-rgb), .12); border: 1px solid rgba(var(--accent-rgb), .5); }
+  .tbadge.ok { color: var(--green); background: rgba(69, 223, 138, .12); border-color: rgba(69, 223, 138, .55); }
+  .tbadge.warn { color: var(--amber); background: rgba(245, 181, 60, .14); border-color: rgba(245, 181, 60, .6); }
+  .tbadge.crit { color: #fff; background: #a3261d; border-color: var(--red); }
+  .tbadge.off { color: #a7b8c8; background: #0c1218; border-color: #3d4f61; }
+  .tbadge.fired { animation: tb-fired .5s ease-out; }
+  @keyframes tb-fired { from { box-shadow: 0 0 0 6px rgba(var(--accent-rgb), .7); transform: scale(1.25); } }
+  /* Missile en approche : les boutons de leurres ressortent. */
+  .btn.cm-hot { border-color: var(--red); box-shadow: 0 0 0 2px var(--red), 0 0 16px rgba(242, 86, 75, .6); animation: lampblink .8s steps(2, start) 4; }
+  .cbt { display: block; grid-column: 1 / -1; flex: none; width: 100%; }
+  .cbt[hidden] { display: none; }
+  .cbt .lamps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .btn.on .led { background: var(--green); box-shadow: 0 0 8px var(--green); }
   /* Bouton allumé : tout le bouton s'éclaire, comme un voyant de cockpit (pas seulement la petite LED). */
   .btn.on { background: linear-gradient(rgba(69, 223, 138, .22), rgba(69, 223, 138, .08)); border-color: rgba(69, 223, 138, .7); box-shadow: 0 0 14px rgba(69, 223, 138, .25); }
@@ -723,7 +737,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #boot *, #boot *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
-    #alarm, .lamp.blink, .voy-lamp.blink, .ck .blink { animation: none !important; }
+    #alarm, .lamp.blink, .voy-lamp.blink, .ck .blink, .tbadge.fired, .btn.cm-hot { animation: none !important; }
   }
   /* Grand écran : l'onglet Voyants grandit aussi. */
   @media (min-width: 1600px) { .page.voy { zoom: 1.25; } }
@@ -1375,6 +1389,7 @@ function makeButton(def, opts = {}) {
     toggles.add(el);
     if (TELE_LINKS[def.action]) { el.dataset.action = def.action; teleButtons.add(el); }
   }
+  if (TELE_BADGES[def.action]) { el.dataset.badge = def.action; teleBadges.add(el); }
 
   let down = false;
   let armTimer = null;
@@ -1737,6 +1752,29 @@ const TELE_LINKS = {
   'lights_controller/v_lights': d => !!d.lights_enabled,
 };
 const teleButtons = new Set();
+// Compteurs sur les boutons. Le jeu ne donne pas la capacité des leurres : on prend le plus haut stock vu depuis le lancement.
+const cmMax = {};
+const cmAmount = (d, type) => {
+  const c = ((d.weapons && d.weapons.countermeasures) || []).find(x => x.type === type);
+  if (!c) return null;
+  const n = c.amount || 0;
+  cmMax[type] = Math.max(cmMax[type] || 0, n);
+  return { text: String(n), cls: n === 0 ? 'crit' : cmMax[type] >= 4 && n <= cmMax[type] * 0.25 ? 'warn' : 'info', value: n };
+};
+const TELE_BADGES = {
+  'spaceship_defensive/v_weapon_countermeasure_decoy_launch': d => cmAmount(d, 1),
+  'spaceship_defensive/v_weapon_countermeasure_noise_launch': d => cmAmount(d, 2),
+  'spaceship_power/v_power_toggle_weapons': d => {
+    const w = (d.weapons && d.weapons.weapons) || [];
+    if (!w.length) return null;
+    const ready = w.filter(x => x.ready_to_fire).length, powered = w.filter(x => x.is_powered).length;
+    return { text: ready + '/' + w.length, cls: !powered ? 'off' : ready === w.length ? 'ok' : 'warn' };
+  },
+};
+const CM_ACTIONS = ['spaceship_defensive/v_weapon_countermeasure_decoy_launch', 'spaceship_defensive/v_weapon_countermeasure_noise_launch'];
+const teleBadges = new Set();
+const combatStrips = new Set();
+let mislWas = 0;
 
 // Alarmes tirées de la télémétrie : systèmes coupés, voyant MAJEUR qui dure (au rallumage, un voyant passe
 // quelques secondes en MAJEUR : ce n'est pas une panne), boost critique, réserves et santé basses.
@@ -1780,7 +1818,15 @@ function teleAlarms(data, now) {
   return out;
 }
 
-function teleFresh(s) { return s && s.tele && s.now - s.tele.at < 3000 ? s.tele.data : null; }
+// Le jeu n'envoie le bloc « armes » que dans une partie des messages : on garde le dernier reçu (15 s au plus, à bord).
+let teleWeapons = null;
+function teleFresh(s) {
+  const d = s && s.tele && s.now - s.tele.at < 3000 ? s.tele.data : null;
+  if (!d) return null;
+  if (d.weapons) teleWeapons = { w: d.weapons, at: s.now };
+  else if (teleWeapons && d.vehicle && s.now - teleWeapons.at < 15000) d.weapons = teleWeapons.w;
+  return d;
+}
 
 function teleSync(s) {
   const data = teleFresh(s);
@@ -1791,6 +1837,43 @@ function teleSync(s) {
     el.classList.toggle('synced', v !== null);
     if (v !== null) el.classList.toggle('on', v);
   }
+  // Compteurs (leurres, armes prêtes) : absents sans télémétrie.
+  for (const el of teleBadges) {
+    if (!el.isConnected) { teleBadges.delete(el); continue; }
+    const b = data ? TELE_BADGES[el.dataset.badge](data) : null;
+    let t = el.querySelector('.tbadge');
+    if (!b) { if (t) t.remove(); continue; }
+    if (!t) { t = node('span', 'tbadge'); el.append(t); }
+    const before = t.dataset.v;
+    t.className = 'tbadge ' + b.cls;
+    t.textContent = b.text;
+    if (b.value !== undefined) {
+      if (before !== undefined && b.value < Number(before)) { void t.offsetWidth; t.classList.add('fired'); }
+      t.dataset.v = b.value;
+    }
+  }
+  // Bandeau de combat (WPN, SHLD, HIT, MISL) et alerte missile.
+  const ann = (ship && ship.annunciators) || {};
+  for (const strip of combatStrips) {
+    if (!strip.isConnected) { combatStrips.delete(strip); continue; }
+    strip.hidden = !ship;
+    if (!ship) continue;
+    const ANN_CK = ['off', 'ok', 'off', 'warn blink', 'warn', 'crit blink', 'crit'];
+    const WORD = ['—', 'normal', 'éteint', 'mineur', 'mineur', 'MAJEUR', 'MAJEUR'];
+    strip.firstChild.innerHTML = [['wpn', 'WPN'], ['shld', 'SHLD'], ['hit', 'HIT'], ['misl', 'MISL']]
+      .map(([k, t]) => `<div class="lamp ${ANN_CK[ann[k] || 0]}">${t}<small>${WORD[ann[k] || 0]}</small></div>`).join('');
+  }
+  const misl = ann.misl || 0;
+  if (misl >= 3 && mislWas < 3) {
+    buzz();
+    if (navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 200]);
+    for (const el of document.querySelectorAll('.btn[data-badge]')) {
+      if (!CM_ACTIONS.includes(el.dataset.badge)) continue;
+      el.classList.remove('cm-hot'); void el.offsetWidth; el.classList.add('cm-hot');
+    }
+  }
+  if (misl < 3) for (const el of document.querySelectorAll('.btn.cm-hot')) el.classList.remove('cm-hot');
+  mislWas = misl;
   const alarms = teleAlarms(data, s ? s.now : Date.now());
   if (alarms.join('|') !== teleAlarmList.join('|')) {
     const fresh = alarms.some(a => !teleAlarmList.includes(a));
@@ -2712,6 +2795,13 @@ function render(layout) {
       for (const b of g.buttons) grid.append(makeButton(b));
       group.append(h, grid);
       page.append(group);
+    }
+    if (p.name === 'Combat') {
+      const strip = node('div', 'ck cbt');
+      strip.append(node('div', 'lamps'));
+      strip.hidden = true;
+      page.prepend(strip);
+      combatStrips.add(strip);
     }
     main.append(page);
 
