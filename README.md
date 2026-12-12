@@ -151,7 +151,7 @@ L'onglet **Télémétrie** indique « en direct » quand tout marche. **`Desacti
 
 > **Avertissement.** Cette interface locale n'est pas documentée par Cloud Imperium Games, qui n'a pris aucune position publique sur son usage par des outils tiers. SC Panel se contente de la lire, et ne modifie ni le jeu ni ses fichiers pour cela. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
 
-Les noms et numéros des champs viennent du jeu lui-même. Merci à **SpartanWolf723**, dont le travail de documentation de cette interface a servi de référence. SC Panel n'embarque aucun de ses fichiers.
+Les noms et numéros des champs viennent du jeu lui-même ; SC Panel n'en garde que ce qu'il faut pour lire l'état, et n'embarque aucun fichier tiers. Merci à **SpartanWolf723**, qui a documenté le schéma de cette interface (d'après les travaux de **Mallachi** et de **ShipBit**). **La fonction télémétrie sera retirée si CIG le demande.**
 
 ## Onglet Caméra
 
