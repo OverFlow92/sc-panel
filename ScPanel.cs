@@ -1071,6 +1071,14 @@ public static class ScPanel
             // Pages et boutons propres à cette installation, conservés lors des mises à jour.
             else if (path == "/perso-layout.json") SendOptional(s, Path.Combine(Root, "perso", "layout.json"), "application/json; charset=utf-8");
             else if (path == "/version.txt") SendOptional(s, Path.Combine(Root, "version.txt"), "text/plain; charset=utf-8");
+            // Autorité locale (certificat public, sans secret) à installer sur la tablette pour la webapp, et son empreinte.
+            else if (path == "/autorite.cer" || path == "/autorite.crt") SendOptional(s, Path.Combine(Root, "perso", "autorite.cer"), "application/x-x509-ca-cert");
+            else if (path == "/autorite.txt") SendAuthorityPrint(s);
+            // Webapp : manifest donné seulement avec le jeton (il le contient dans start_url), service worker, icônes.
+            else if (path == "/manifest.webmanifest") SendManifest(s, q);
+            else if (path == "/sw.js") SendFile(s, "sw.js", "text/javascript; charset=utf-8");
+            else if (path.StartsWith("/icones/") && System.Text.RegularExpressions.Regex.IsMatch(path, @"^/icones/[a-z0-9-]+\.png$"))
+                SendOptional(s, Path.Combine(Root, "icones", path.Substring(8)), "image/png");
             else Reply(s, 404, "introuvable");
             return;
         }
@@ -1215,6 +1223,29 @@ public static class ScPanel
         try { body = File.ReadAllBytes(Path.Combine(Root, name)); }
         catch (Exception e) { Reply(s, 500, name + " illisible : " + e.Message); return; }
         Reply(s, 200, type, body);
+    }
+
+    static void SendManifest(Stream s, Dictionary<string, string> q)
+    {
+        string tok;
+        if (!q.TryGetValue("t", out tok) || tok != Token) { Reply(s, 403, "jeton invalide"); return; }
+        string icon = "{{\"src\":\"/icones/{0}.png\",\"sizes\":\"{1}\",\"type\":\"image/png\",\"purpose\":\"{2}\"}}";
+        string json = "{\"id\":\"/\",\"name\":\"SC Panel\",\"short_name\":\"SC Panel\",\"description\":\"Panneau tactile pour Star Citizen\",\"lang\":\"fr\","
+            + "\"start_url\":\"/?t=" + Uri.EscapeDataString(Token) + "\",\"scope\":\"/\",\"display\":\"fullscreen\",\"display_override\":[\"fullscreen\",\"standalone\"],"
+            + "\"orientation\":\"any\",\"background_color\":\"#0a0e13\",\"theme_color\":\"#0a0e13\",\"icons\":["
+            + string.Format(icon, "icone-192", "192x192", "any") + "," + string.Format(icon, "icone-512", "512x512", "any") + ","
+            + string.Format(icon, "icone-masquable-512", "512x512", "maskable") + "]}";
+        Reply(s, 200, "application/manifest+json; charset=utf-8", Encoding.UTF8.GetBytes(json));
+    }
+
+    // Empreinte SHA-256 de l'autorité, à comparer avec celle affichée par la tablette avant de lui faire confiance.
+    static void SendAuthorityPrint(Stream s)
+    {
+        string file = Path.Combine(Root, "perso", "autorite.cer");
+        if (!File.Exists(file)) { Reply(s, 404, "absent"); return; }
+        byte[] hash;
+        using (var sha = System.Security.Cryptography.SHA256.Create()) hash = sha.ComputeHash(File.ReadAllBytes(file));
+        Reply(s, 200, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(BitConverter.ToString(hash).Replace("-", ":")));
     }
 
     // Fichier facultatif : absent, le panneau se rabat sur les touches écrites dans layout.json.

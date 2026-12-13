@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0e13">
+<meta name="apple-mobile-web-app-title" content="SC Panel">
+<link rel="icon" type="image/png" href="/icones/icone-192.png">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
 <title>SC Panel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -358,6 +361,19 @@
   #catalog[hidden] { display: none; }
   #binds { position: fixed; inset: 0; z-index: 41; display: flex; flex-direction: column; background: var(--bg); }
   #binds[hidden] { display: none; }
+  #install { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--bg); }
+  #install[hidden] { display: none; }
+  #install .binds-title { flex: 1; align-self: center; font-size: 16px; color: var(--cyan); }
+  #install-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; max-width: 760px; line-height: 1.45; }
+  #install-body h4 { margin: 18px 0 6px; color: var(--cyan); font-size: 15px; letter-spacing: .04em; }
+  #install-body ol { margin: 0; padding-left: 22px; }
+  #install-body li { margin: 6px 0; }
+  #install-body .note { color: var(--muted); font-size: 13px; }
+  #install-body a:not(.tool) { color: var(--cyan); }
+  #install-body .fp-label { color: var(--muted); font-size: 13px; margin: 4px 0 2px; }
+  #install-body .fp { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--muted); }
+  #install-body .tool { display: inline-flex; align-items: center; margin: 6px 8px 6px 0; text-decoration: none; }
+  #install-body .tabs-os { display: flex; gap: 6px; margin-top: 10px; }
   #loader { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; background: rgba(0, 0, 0, .6); padding: 16px; }
   #loader[hidden] { display: none; }
   #loader .box { width: min(520px, 100%); display: grid; gap: 12px; padding: 18px; background: var(--panel); border: 1px solid var(--cyan); border-radius: 12px; }
@@ -805,6 +821,13 @@
   <div class="cat-info" id="cat-info"></div>
   <ol id="cat-list"></ol>
 </div>
+<div id="install" hidden>
+  <div class="cat-head">
+    <b class="binds-title">Installer l'appli sur cet appareil</b>
+    <button class="tool" id="install-close">Fermer</button>
+  </div>
+  <div id="install-body"></div>
+</div>
 <div id="binds" hidden>
   <div class="cat-head">
     <b class="binds-title">Écrire les raccourcis dans le jeu</b>
@@ -852,6 +875,15 @@ const phoneMq = matchMedia(vueForced === 'console' ? 'all' : vueForced === 'tabl
 
 let token = params.get('t') || store.get('sc-token') || '';
 if (params.get('t')) store.set('sc-token', token);
+// Webapp : le manifest contient le jeton (adresse de départ), il n'est donc demandé qu'avec lui.
+if (token) {
+  const mf = document.createElement('link');
+  mf.rel = 'manifest';
+  mf.href = '/manifest.webmanifest?t=' + encodeURIComponent(token);
+  document.head.append(mf);
+}
+// Service worker : seulement sur l'adresse sécurisée (le navigateur l'exige), sans cache.
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // --- Envoi au PC ------------------------------------------------------------
 // Les requêtes partent l'une après l'autre : un "relâche" ne doit jamais doubler son "appui".
@@ -1593,6 +1625,75 @@ function mergeBinds(xmlText, plan) {
   }
   return new XMLSerializer().serializeToString(doc).replace(/\n\s*\n/g, '\n');
 }
+
+// Aide à l'installation : la tablette doit faire confiance à l'autorité locale du PC (outils/certificat.ps1).
+const INSTALL_STEPS = {
+  android: [
+    'Touche « Télécharger l\'autorité » ci-dessus.',
+    'Ouvre les Paramètres du téléphone, cherche « certificat CA » (souvent : Sécurité → Plus de paramètres → Chiffrement et identifiants → Installer un certificat → Certificat CA).',
+    'Confirme l\'avertissement, puis choisis le fichier sc-panel-autorite.crt dans Téléchargements.',
+    'Ferme complètement Chrome, rouvre l\'adresse sécurisée (https) : plus d\'avertissement.',
+    'Menu ⋮ de Chrome → « Installer l\'application » (ou « Ajouter à l\'écran d\'accueil »).',
+  ],
+  ios: [
+    'Ouvre ce panneau dans Safari, touche « Télécharger l\'autorité » puis « Autoriser ».',
+    'Réglages → « Profil téléchargé » (en haut) → Installer.',
+    'Réglages → Général → Informations → Réglages des certificats → active « SC Panel - autorite locale ».',
+    'Rouvre l\'adresse sécurisée (https) dans Safari : plus d\'avertissement.',
+    'Bouton Partager → « Sur l\'écran d\'accueil ».',
+  ],
+  pc: [
+    'Touche « Télécharger l\'autorité » ci-dessus et ouvre le fichier.',
+    'Windows : « Installer le certificat » → Utilisateur actuel → « Placer tous les certificats dans le magasin suivant » → Autorités de certification racines de confiance.',
+    'Rouvre l\'adresse sécurisée (https) : plus d\'avertissement.',
+    'Icône d\'installation dans la barre d\'adresse (Chrome, Edge).',
+  ],
+};
+async function openInstall() {
+  const box = document.getElementById('install'), body = document.getElementById('install-body');
+  box.hidden = false;
+  body.innerHTML = '';
+  const ua = navigator.userAgent;
+  let os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : 'pc';
+  body.append(node('p', '', 'Une fois installé, le panneau s\'ouvre en plein écran depuis une icône, sans barre d\'adresse. Il faut d\'abord que cet appareil fasse confiance au certificat de ton PC : on installe une seule fois l\'« autorité » SC Panel de ton PC.'));
+  if (location.protocol === 'http:') {
+    const p = node('p', 'note', 'Tu es sur l\'adresse simple (http). L\'installation se fait depuis l\'adresse sécurisée : ');
+    const a = node('a', '', 'ouvrir l\'adresse sécurisée');
+    a.href = `https://${location.hostname}:${Number(location.port) + 1}/?t=${encodeURIComponent(token)}`;
+    p.append(a);
+    body.append(p);
+  }
+  const dl = node('a', 'tool', 'Télécharger l\'autorité');
+  dl.href = '/autorite.crt';
+  if (os !== 'ios') dl.download = 'sc-panel-autorite.crt';
+  body.append(dl);
+  const fpLabel = node('p', 'fp-label', ''), fp = node('p', 'fp', '');
+  body.append(fpLabel, fp);
+  fetch('/autorite.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : null).then(t => {
+    fpLabel.textContent = t ? 'Empreinte de l\'autorité : elle commence comme la ligne AUTORITÉ de la fenêtre SC Panel du PC.' : 'Autorité absente : relance SC Panel sur le PC.';
+    fp.textContent = t || '';
+  }).catch(() => {});
+  const tabs = node('div', 'tabs-os'), steps = node('div');
+  const draw = () => {
+    steps.innerHTML = '';
+    steps.append(node('h4', '', { android: 'ANDROID', ios: 'IPHONE / IPAD', pc: 'PC' }[os]));
+    const ol = node('ol');
+    for (const t of INSTALL_STEPS[os]) ol.append(node('li', '', t));
+    steps.append(ol);
+    for (const b of tabs.children) b.classList.toggle('active', b.dataset.os === os);
+  };
+  for (const [id, t] of [['android', 'Android'], ['ios', 'iPhone / iPad'], ['pc', 'PC']]) {
+    const b = node('button', 'tool', t);
+    b.dataset.os = id;
+    b.addEventListener('click', () => { os = id; draw(); });
+    tabs.append(b);
+  }
+  body.append(tabs, steps);
+  draw();
+  body.append(node('h4', '', 'SÉCURITÉ'));
+  body.append(node('p', 'note', 'Cette autorité est propre à ton PC et limitée aux adresses du réseau local : elle ne peut garantir aucun site internet. Sa clé reste chiffrée sur ton PC. Tu peux la retirer quand tu veux (Android : Identifiants de confiance → Utilisateur ; iPhone : Réglages → Général → VPN et gestion de l\'appareil).'));
+}
+document.getElementById('install-close').addEventListener('click', () => { document.getElementById('install').hidden = true; });
 
 async function openBinds() {
   const box = document.getElementById('binds');
@@ -2945,6 +3046,10 @@ document.getElementById('modules').addEventListener('click', e => {
   wr.title = 'Ajoute dans actionmaps.xml les touches des boutons « à assigner » (jeu fermé)';
   wr.addEventListener('click', () => { menu.hidden = true; openBinds(); });
   menu.append(wr);
+  const inst = node('button', 'tool wide-tool', 'Installer l\'appli sur cet appareil…');
+  inst.title = 'Plein écran sans barre d\'adresse, icône sur l\'écran d\'accueil';
+  inst.addEventListener('click', () => { menu.hidden = true; openInstall(); });
+  menu.append(inst);
   const optionalPages = lastLayout.pages.filter(p => p.optional);
   if (optionalPages.length) menu.append(node('h3', '', 'ONGLETS'));
   for (const p of optionalPages) {

@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.5.2 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.6.0 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -47,6 +47,17 @@ Conseils pour la tablette :
   3. Mets cette adresse en favori.
 
   Si l'écran s'éteint quand même, allonge le délai de mise en veille dans les réglages de l'appareil.
+
+### Installer le panneau comme une appli (facultatif)
+
+Une fois installé, le panneau s'ouvre en plein écran depuis une icône, sans barre d'adresse ni avertissement de certificat. Dans le panneau : **⚙ → Installer l'appli sur cet appareil…**, qui donne le pas-à-pas pour Android, iPhone/iPad et PC.
+
+- Au lancement, le serveur crée une **autorité** propre à ton PC (`perso/autorite.cer`). Tu l'installes une fois sur chaque appareil, qui fait alors confiance au panneau. Elle signe le certificat HTTPS du panneau, refait tout seul quand l'IP du PC change ou avant son expiration : rien à refaire sur la tablette.
+- Compare l'empreinte affichée par la page d'installation avec la ligne **AUTORITÉ** de la fenêtre du PC.
+- **Sécurité** : l'autorité est limitée aux adresses du réseau local (192.168.x, 10.x, 172.16-31.x, Tailscale 100.64-127.x). Elle ne peut garantir aucun site internet, même si sa clé était volée. Sa clé (`perso/autorite.key`) est chiffrée pour ton compte Windows et n'est jamais partagée. Tu peux retirer l'autorité de l'appareil quand tu veux.
+- Après avoir installé l'autorité sur Android, **ferme complètement Chrome** puis rouvre-le : sinon il garde l'ancien certificat en mémoire et refuse d'installer l'appli.
+- Si le PC est éteint, l'appli affiche « Le PC ne répond pas » avec un bouton Réessayer.
+- Serveur Windows seulement pour l'instant.
 
 ## PTU, EPTU et autres canaux du jeu
 
@@ -323,7 +334,8 @@ Tu obtiens ainsi tes propres commandes sans conflit avec le clavier.
 Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé au premier lancement. Les mises à jour n'y touchent jamais.
 
 - `token.txt` : ton jeton (le favori de ta tablette en dépend).
-- `cert.pfx` : ton certificat HTTPS (sous Linux : `cert.pem` et `key.pem`).
+- `cert.pfx` : ton certificat HTTPS, signé par ton autorité et refait automatiquement (sous Linux : `cert.pem` et `key.pem`).
+- `autorite.cer` et `autorite.key` : ton autorité locale, pour [installer le panneau comme une appli](#installer-le-panneau-comme-une-appli-facultatif). Ne partage jamais `autorite.key`.
 - `sauvegardes/` : les copies de `actionmaps.xml` faites avant chaque écriture des raccourcis dans le jeu.
 - `config.json` (facultatif) : l'emplacement du jeu, si le panneau ne le trouve pas tout seul. Il accepte le dossier `StarCitizen` (tous ses canaux), un dossier de canal ou un `Game.log`, et prime sur la recherche automatique. Il peut aussi contenir `"telemetrie"` (voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)). Mets des `/` ou double les `\` :
 

@@ -137,16 +137,12 @@ $certFile = Join-Path $perso 'cert.pfx'
 $certPass = 'sc-panel'
 $httpsError = $null
 try {
-    if (-not (Test-Path $certFile)) {
-        $rsa = [System.Security.Cryptography.RSA]::Create(2048)
-        $request = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest('CN=SC Panel', $rsa,
-            [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
-        $names = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder
-        foreach ($ip in $ips) { $names.AddIpAddress([System.Net.IPAddress]::Parse($ip)) }
-        $request.CertificateExtensions.Add($names.Build())
-        $cert = $request.CreateSelfSigned((Get-Date).AddDays(-1), (Get-Date).AddYears(5))
-        [IO.File]::WriteAllBytes($certFile, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $certPass))
-    }
+    # Certificat signe par l'autorite locale de ce PC (outils\certificat.ps1), refait si l'IP change.
+    . (Join-Path $root 'outils\certificat.ps1')
+    $certFile = Update-ScPanelCert $perso $certPass $ips
+    # Debut de l'empreinte SHA-256 de l'autorite : la page d'installation affiche la meme.
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $caPrint = (($sha.ComputeHash([IO.File]::ReadAllBytes((Join-Path $perso 'autorite.cer'))) | Select-Object -First 8 | ForEach-Object { $_.ToString('X2') }) -join ':') + '...'
     [ScPanel]::StartHttps($certFile, $certPass, $httpsPort, $Local.IsPresent)
 } catch {
     $httpsError = $_.Exception.Message
@@ -236,6 +232,7 @@ if ([ScPanel]::EnableAnsi()) {
         foreach ($ip in $ips) { Frame 'PANNEAU' "http://${ip}:$Port/?t=$token" (Rgb 69 223 138) }
         if ($httpsError) { Frame 'HTTPS' "indisponible : $httpsError" (Rgb 245 181 60) }
         else { foreach ($ip in $ips) { Frame 'ECRAN ON' "https://${ip}:$httpsPort/?t=$token" (Rgb 69 223 138) } }
+        if ($caPrint) { Frame 'AUTORITE' $caPrint $txt }
         Frame 'JETON' $token $txt
         Frame 'VERSION' $version $txt
         Write-Host ('  ' + $acc + [char]0x2570 + ($h * $inner) + [char]0x256F + $R)
@@ -342,6 +339,7 @@ if ([ScPanel]::EnableAnsi()) {
     } else {
         Write-Host '  Pour garder l''ecran allume (accepte l''avertissement de certificat) :'
         foreach ($ip in $ips) { Write-Host "    https://${ip}:$httpsPort/?t=$token" -ForegroundColor Green }
+        if ($caPrint) { Write-Host "  Autorite SC Panel (pour installer l'appli, menu Options) : $caPrint" }
     }
     Write-Host '  Ctrl+C pour arreter.'
     Write-Host ''
