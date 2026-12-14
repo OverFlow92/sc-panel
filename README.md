@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.6.0 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.6.1 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -386,6 +386,8 @@ Pour une nouvelle version, augmente le numéro dans `version.txt` avant de lance
 - **Linux : « Impossible d'ouvrir /dev/uinput »** : lance une fois `sh Autoriser-clavier.sh`, puis reconnecte-toi.
 
 ## Licence et contributions
+
+Les polices **Rajdhani** (Indian Type Foundry) et **Exo 2** (The Exo 2 Project Authors, grands titres) sont fournies dans `fonts/` sous licence SIL Open Font License 1.1 (`fonts/OFL-Rajdhani.txt`, `fonts/OFL-Exo2.txt`) : le panneau ne charge rien depuis internet.
 
 SC Panel est créé par **OverFlow92**, qui en garde la propriété. Il est diffusé sous licence **PolyForm Noncommercial 1.0.0** ([LICENSE.md](LICENSE.md)) :
 

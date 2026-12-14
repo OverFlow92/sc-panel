@@ -1079,6 +1079,9 @@ public static class ScPanel
             else if (path == "/sw.js") SendFile(s, "sw.js", "text/javascript; charset=utf-8");
             else if (path.StartsWith("/icones/") && System.Text.RegularExpressions.Regex.IsMatch(path, @"^/icones/[a-z0-9-]+\.png$"))
                 SendOptional(s, Path.Combine(Root, "icones", path.Substring(8)), "image/png");
+            // Police des grands titres (Exo 2, licence OFL dans fonts/), servie en local.
+            else if (path.StartsWith("/fonts/") && System.Text.RegularExpressions.Regex.IsMatch(path, @"^/fonts/[a-z0-9-]+\.ttf$"))
+                SendOptional(s, Path.Combine(Root, "fonts", path.Substring(7)), "font/ttf");
             else Reply(s, 404, "introuvable");
             return;
         }

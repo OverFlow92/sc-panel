@@ -11,9 +11,11 @@
 <link rel="icon" type="image/png" href="/icones/icone-192.png">
 <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
 <title>SC Panel</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family: "Rajdhani"; src: url("/fonts/rajdhani-medium.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
+  @font-face { font-family: "Rajdhani"; src: url("/fonts/rajdhani-semibold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Rajdhani"; src: url("/fonts/rajdhani-bold.ttf") format("truetype"); font-weight: 700 900; font-display: swap; }
+  @font-face { font-family: "Exo 2"; src: url("/fonts/exo2-variable.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
   :root {
     --bg: #0a0e13;
     --panel: #111922;
@@ -100,7 +102,7 @@
   #alarm .al-txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #alarm.open .al-txt { white-space: normal; }
   .phone #alarm.open { height: auto; min-height: 44px; padding-block: 6px; }
-  #alarm.stats { background: #0d141c; color: var(--cyan); animation: none; font-family: "Share Tech Mono", ui-monospace, Consolas, monospace;
+  #alarm.stats { background: #0d141c; color: var(--cyan); animation: none; font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
     font-weight: 400; font-size: 15px; letter-spacing: 0; text-transform: none; border-bottom: 1px solid rgba(var(--accent-rgb), .3); }
   #alarm.stats small { color: #a7b8c8; }
   #alarm.stats .w { color: var(--amber); }
@@ -112,11 +114,11 @@
   .tele-head b.ok { color: var(--cyan); } .tele-head b.warn { color: var(--red); }
   .tele-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
   /* Cockpit MFD : affichage de la télémétrie façon écrans de vaisseau, couleur d'accent du joueur. */
-  .ck { --ckf: 1; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  .ck { --ckf: 1; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .ck[hidden] { display: none; }
   .ck .pan { position: relative; min-width: 0; padding: 8px 10px 10px; background: rgba(var(--accent-rgb), .04); border: 1px solid rgba(var(--accent-rgb), .3);
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-  .ck h2 { display: flex; gap: 8px; margin: 0 0 6px; padding-bottom: 3px; font: inherit; font-size: calc(13px * var(--ckf)); letter-spacing: .2em;
+  .ck h2 { display: flex; gap: 8px; margin: 0 0 6px; padding-bottom: 3px; font: 600 calc(13px * var(--ckf)) "Exo 2", "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .2em;
     color: var(--cyan); border-bottom: 1px solid rgba(var(--accent-rgb), .25); }
   .ck h2::before { content: "▸"; }
   .ck h2 i { margin-left: auto; font-style: normal; letter-spacing: .06em; color: #a7b8c8; }
@@ -131,7 +133,7 @@
   .ck .cmp { display: block; width: calc(130px * var(--ckf)); height: calc(130px * var(--ckf)); }
   .ck .cmp .ring { fill: rgba(var(--accent-rgb), .05); stroke: rgba(var(--accent-rgb), .55); stroke-width: 1.5; }
   .ck .cmp .tk { stroke: rgba(var(--accent-rgb), .65); stroke-width: 1.2; }
-  .ck .cmp text { fill: #c3d0dc; font: 12px "Share Tech Mono", monospace; text-anchor: middle; dominant-baseline: middle; }
+  .ck .cmp text { fill: #c3d0dc; font: 600 13px "Rajdhani", "Segoe UI", system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; }
   .ck .cmp text.h { fill: var(--cyan); font-size: 22px; } .ck .cmp text.n { fill: var(--red); }
   .ck .ok { --c: var(--green); } .ck .info { --c: var(--cyan); } .ck .warn { --c: var(--amber); } .ck .crit { --c: var(--red); } .ck .off { --c: #8fa1b3; }
   .ck .lamps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
@@ -221,7 +223,7 @@
   /* --- Page Voyants : annonciateurs façon MFD, toujours dans ce style, couleur du constructeur --- */
   .page.voy { display: flex; flex-direction: column; gap: 10px; overflow: auto; background: #04070a;
     background-image: repeating-linear-gradient(0deg, rgba(var(--accent-rgb), .035) 0 1px, transparent 1px 3px);
-    font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+    font-family: ui-monospace, Consolas, monospace; }
   .page.voy > * { flex: none; }
   .page.tele[hidden], .page.voy[hidden] { display: none; }
   .voy-status { color: var(--cyan); letter-spacing: .25em; font-size: 12px; text-shadow: 0 0 6px rgba(var(--accent-rgb), .6); }
@@ -254,10 +256,10 @@
   .voy-compass { width: 170px; height: 170px; flex: none; }
   .voy-compass .ring { fill: rgba(var(--accent-rgb), .04); stroke: rgba(var(--accent-rgb), .45); stroke-width: 1.5; }
   .voy-compass .tick { stroke: rgba(var(--accent-rgb), .6); stroke-width: 1.2; }
-  .voy-compass .card { fill: rgba(var(--accent-rgb), .75); font: 12px "Share Tech Mono", ui-monospace, monospace; text-anchor: middle; dominant-baseline: middle; }
+  .voy-compass .card { fill: rgba(var(--accent-rgb), .75); font: 600 13px "Rajdhani", "Segoe UI", system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; }
   .voy-compass .card.n { fill: var(--red); }
   .voy-compass .needle { fill: var(--cyan); }
-  .voy-compass .hdg { fill: var(--cyan); font: 20px "Share Tech Mono", ui-monospace, monospace; text-anchor: middle; filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), .8)); }
+  .voy-compass .hdg { fill: var(--cyan); font: 700 22px "Rajdhani", "Segoe UI", system-ui, sans-serif; text-anchor: middle; filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), .8)); }
   .voy-instr-col { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
   .voy-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
   .voy-read { display: flex; flex-direction: column; padding: 6px 8px; background: #0a0f14; border: 1px solid rgba(var(--accent-rgb), .2);
@@ -280,7 +282,7 @@
   .btn.synced.on { border-color: var(--cyan); }
   .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .group h2 {
-    margin: 0 0 8px; font-size: 12px; font-weight: 600;
+    margin: 0 0 8px; font: 600 12px "Exo 2", "Rajdhani", "Segoe UI", sans-serif;
     letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
   }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
@@ -309,7 +311,7 @@
   .btn.unbound::after { content: "!"; position: absolute; top: 4px; left: 8px; font-weight: 700; color: var(--amber); }
   .led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; }
   /* Compteur lu dans la télémétrie (leurres restants, armes prêtes), en haut à gauche du bouton. */
-  .tbadge { position: absolute; top: 5px; left: 7px; min-width: 1.6em; padding: 0 5px; border-radius: 4px; font: 700 18px/1.25 "Share Tech Mono", ui-monospace, monospace;
+  .tbadge { position: absolute; top: 5px; left: 7px; min-width: 1.6em; padding: 0 5px; border-radius: 4px; font: 700 19px/1.25 "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
     text-align: center; color: var(--cyan); background: rgba(var(--accent-rgb), .12); border: 1px solid rgba(var(--accent-rgb), .5); }
   .tbadge.ok { color: var(--green); background: rgba(69, 223, 138, .12); border-color: rgba(69, 223, 138, .55); }
   .tbadge.warn { color: var(--amber); background: rgba(245, 181, 60, .14); border-color: rgba(245, 181, 60, .6); }
@@ -339,7 +341,7 @@
   .jlog { display: flex; flex-direction: column; min-height: 0; }
   .jlist { flex: 1; min-height: 0; max-height: 70vh; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
   .jlist li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 6px; border-left: 3px solid var(--kc, var(--line)); border-bottom: 1px solid var(--line); font-size: 15px; }
-  .jlist time { font: 12px "Share Tech Mono", ui-monospace, Consolas, monospace; color: var(--muted); }
+  .jlist time { font: 600 13px "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
   .jlist .empty { display: block; border-left: 0; color: var(--muted); }
   .jlist [data-kind="mission"] { --kc: var(--cyan); }
   .jlist [data-kind="argent"] { --kc: var(--green); }
@@ -371,14 +373,14 @@
   #install-body .note { color: var(--muted); font-size: 13px; }
   #install-body a:not(.tool) { color: var(--cyan); }
   #install-body .fp-label { color: var(--muted); font-size: 13px; margin: 4px 0 2px; }
-  #install-body .fp { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--muted); }
+  #install-body .fp { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--muted); }
   #install-body .tool { display: inline-flex; align-items: center; margin: 6px 8px 6px 0; text-decoration: none; }
   #install-body .tabs-os { display: flex; gap: 6px; margin-top: 10px; }
   #loader { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; background: rgba(0, 0, 0, .6); padding: 16px; }
   #loader[hidden] { display: none; }
   #loader .box { width: min(520px, 100%); display: grid; gap: 12px; padding: 18px; background: var(--panel); border: 1px solid var(--cyan); border-radius: 12px; }
   #loader .box b { color: var(--cyan); font-size: 17px; }
-  #loader .cmd { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; font-size: 18px; padding: 10px 12px; border: 1px solid #263646; border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
+  #loader .cmd { font-family: ui-monospace, Consolas, monospace; font-size: 18px; padding: 10px 12px; border: 1px solid #263646; border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
   #loader .steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
   #loader .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   #loader .state { min-height: 1.3em; font-size: 14px; }
@@ -388,7 +390,7 @@
   #binds-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
   #binds-list li b { font-weight: 600; }
   #binds-list li small { display: block; color: var(--muted); font-size: 12px; }
-  #binds-list .key { color: var(--cyan); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; white-space: nowrap; align-self: center; }
+  #binds-list .key { color: var(--cyan); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; align-self: center; }
   #binds-list li.skip { opacity: .55; }
   #binds-list li.skip .key { color: var(--amber); }
   .binds-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px; border-top: 1px solid var(--line); background: var(--panel); }
@@ -399,7 +401,7 @@
   #cat-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
   #cat-list b { display: block; font-size: 16px; font-weight: 600; }
   #cat-list small { display: block; font-size: 12px; color: var(--muted); }
-  #cat-list .key { color: var(--cyan); font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+  #cat-list .key { color: var(--cyan); font-family: ui-monospace, Consolas, monospace; }
   #cat-list .none { color: var(--amber); }
   #cat-list .used { color: var(--green); }
   #cat-list .badge { color: var(--cyan); border: 1px solid rgba(var(--accent-rgb), .45); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
@@ -559,7 +561,7 @@
   body.mfd nav button { border-radius: 0; color: rgba(var(--accent-rgb), .55); letter-spacing: .08em; text-transform: uppercase; }
   body.mfd nav button.active { color: var(--cyan); background: rgba(var(--accent-rgb), .12); box-shadow: inset 3px 0 0 var(--cyan); text-shadow: 0 0 8px rgba(var(--accent-rgb), .6); }
   body.mfd .tool, body.mfd .opt { border-radius: 0; }
-  body.mfd #summary, body.mfd #info, body.mfd .btn .keys { font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; letter-spacing: .04em; }
+  body.mfd #summary, body.mfd #info { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   body.mfd .group {
     position: relative; border-radius: 0;
     background: rgba(var(--accent-rgb), .025); border: 1px solid rgba(var(--accent-rgb), .22);
@@ -683,7 +685,7 @@
   #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; cursor: pointer;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     background: radial-gradient(ellipse at 35% 45%, rgba(var(--accent-rgb), .07), transparent 60%), #0b1219;
-    color: #d7e3ee; font-family: "Share Tech Mono", ui-monospace, Consolas, monospace; }
+    color: #d7e3ee; font-family: ui-monospace, Consolas, monospace; }
   #boot::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(0deg, rgba(var(--accent-rgb), .04) 0 1px, transparent 1px 3px); }
   body[data-anim="off"] #boot { display: none; }
@@ -702,7 +704,7 @@
   .bt-accent { animation: bt-holo-c 1.3s cubic-bezier(.2, .7, .2, 1) .9s both; }
   .bt-lock { position: absolute; inset: -6%; border: 2px solid var(--cyan); border-radius: 6px; opacity: 0; animation: bt-lock .6s ease-out 2.05s both; }
   .bt-diag { display: grid; gap: 14px; }
-  .bt-name { font: 700 clamp(28px, 4.4vw, 44px)/1.05 "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .04em; opacity: 0; animation: bt-fade .4s ease-out .1s both; }
+  .bt-name { font: 700 clamp(28px, 4.4vw, 44px)/1.05 "Exo 2", "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .04em; opacity: 0; animation: bt-fade .4s ease-out .1s both; }
   .bt-name span { color: var(--cyan); }
   .bt-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: clamp(13px, 1.6vw, 15px); }
   .bt-lines li { display: flex; gap: 8px; min-width: 0; white-space: nowrap; opacity: 0; animation: bt-fade .05s linear var(--d) both; }
