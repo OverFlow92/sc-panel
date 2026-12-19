@@ -582,7 +582,7 @@ public static class ScPanel
         lock (StateGate)
         {
             return "{\"tele\":" + (TeleJson == null ? "null" : "{\"at\":" + TeleAt + ",\"data\":" + TeleJson + ",\"events\":[" + string.Join(",", TeleEvents) + "]}")
-                + ",\"teleOn\":" + (TelePort > 0 ? "true" : "false")
+                + ",\"teleOn\":" + (TelePort > 0 ? "true" : "false") + ",\"teleRefused\":" + (TeleRefused ? "true" : "false") + ",\"trig\":" + TrigCount()
                 + ",\"log\":" + (LogPath != null ? "true" : "false")
                 + ",\"channel\":" + Json(Channel) + ",\"gameVersion\":" + Json(GameVersion)
                 + ",\"location\":" + Json(Location) + ",\"locationAt\":" + LocationAt
@@ -628,8 +628,14 @@ public static class ScPanel
     // --- Télémétrie du jeu (gRPC local de Star Citizen, facultative) ---------------------------------
     // Le jeu expose 127.0.0.1:2942 quand la variable d'environnement GRPC_CLIENT_SERVER_ENABLED=true est posée
     // (LIVE 4.10.x). Client minimal sans dépendance : HTTP/2 en clair, un seul appel en LECTURE SEULE
-    // (TelemetryStream). Aucun appel qui agit sur le jeu (TriggerGameAction) n'est jamais envoyé.
+    // (TelemetryStream). Le seul appel qui agit sur le jeu est TrigSend, sur appui d'un bouton du panneau.
     public static int TelePort = 0;           // perso\config.json "telemetrie" : 2942 pour l'activer (activer-telemetrie.ps1) ; 0 = désactivée (défaut)
+    static string TelePass = "";              // mot de passe du jeu (5.0+), jamais journalisé ni renvoyé à la tablette
+    static volatile TcpClient TeleTcp;        // connexion en cours, coupée quand le mot de passe change
+    static readonly AutoResetEvent TeleWake = new AutoResetEvent(false);
+    static volatile string[] TrigNames;       // actions que le jeu accepte de déclencher, null hors connexion
+    static readonly object TrigGate = new object();
+    static volatile bool TeleRefused;         // le jeu a fermé l'appel sans rien envoyer (mot de passe absent ou faux)
     static string TeleJson;                   // dernier état décodé (objet JSON)
     static long TeleAt;                       // heure de réception (ms depuis 1970)
     static readonly List<string> TeleEvents = new List<string>();   // derniers événements { "type": n, "at": ms }
@@ -820,35 +826,237 @@ public static class ScPanel
         }
     }
 
+    // perso\telemetrie.key : mot de passe chiffré par Windows pour ce compte (DPAPI), au format de
+    // ConvertFrom-SecureString (hexadécimal). Relu à chaque connexion : un changement vaut sans relancer.
+    static string TeleKeyFile { get { return Path.Combine(Path.Combine(Root, "perso"), "telemetrie.key"); } }
+
+    static byte[] TeleDpapi(string method, byte[] data)
+    {
+        var asm = System.Reflection.Assembly.Load("System.Security, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a");
+        var scope = Enum.ToObject(asm.GetType("System.Security.Cryptography.DataProtectionScope"), 0);   // CurrentUser
+        return (byte[])asm.GetType("System.Security.Cryptography.ProtectedData").GetMethod(method).Invoke(null, new object[] { data, null, scope });
+    }
+
+    static void TeleLoadPass()
+    {
+        try
+        {
+            if (!File.Exists(TeleKeyFile)) { TelePass = ""; return; }
+            string hex = File.ReadAllText(TeleKeyFile).Trim();
+            var blob = new byte[hex.Length / 2];
+            for (int i = 0; i < blob.Length; i++) blob[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+            TelePass = Encoding.Unicode.GetString(TeleDpapi("Unprotect", blob));
+        }
+        catch (Exception) { TelePass = ""; }
+    }
+
+    // Saisie depuis le panneau (POST, dans le corps) : enregistre puis se reconnecte aussitôt.
+    static void TeleSetPass(Stream s, byte[] body)
+    {
+        string pass = Encoding.UTF8.GetString(body ?? new byte[0]).Trim();
+        if (!Regex.IsMatch(pass, @"^[\x20-\x7E]{1,1000}$")) { Reply(s, 400, "mot de passe vide ou caracteres non acceptes"); return; }
+        try
+        {
+            string hex = BitConverter.ToString(TeleDpapi("Protect", Encoding.Unicode.GetBytes(pass))).Replace("-", "").ToLowerInvariant();
+            File.WriteAllText(TeleKeyFile, hex);
+        }
+        catch (Exception) { Reply(s, 500, "mot de passe non enregistre"); return; }
+        Log("telemetrie : mot de passe du jeu mis a jour");
+        TeleRefused = false;
+        TeleJson = null;
+        var tcp = TeleTcp;
+        if (tcp != null) try { tcp.Close(); } catch (Exception) { }
+        TeleWake.Set();
+        Reply(s, 200, "ok");
+    }
+
+    // Début d'une connexion HTTP/2 et appel gRPC : réglages, en-têtes, message.
+    static byte[] TeleHello(string method, byte[] payload)
+    {
+        var hello = new MemoryStream();
+        byte[] preface = Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+        hello.Write(preface, 0, preface.Length);
+        TeleFrame(hello, 4, 0, 0, new byte[] { 0, 2, 0, 0, 0, 0, 0, 4, 0x7F, 0xFF, 0xFF, 0xFF });   // pas de push, grande fenêtre
+        TeleFrame(hello, 8, 0, 0, TeleU32(0x7FFF0000));                                             // fenêtre de connexion
+        // En-têtes HPACK sans compression : POST, http, chemin, hôte, application/grpc, te: trailers.
+        var h = new MemoryStream();
+        Action<byte[]> put = x => h.Write(x, 0, x.Length);
+        Action<string> str = x => { byte[] t = Encoding.ASCII.GetBytes(x); h.WriteByte((byte)t.Length); put(t); };
+        h.WriteByte(0x83); h.WriteByte(0x86);
+        h.WriteByte(0x04); str(method);
+        h.WriteByte(0x01); str("127.0.0.1:" + TelePort);
+        h.WriteByte(0x0F); h.WriteByte(0x10); str("application/grpc");
+        h.WriteByte(0x00); str("te"); str("trailers");
+        if (!string.IsNullOrEmpty(TelePass))
+        {
+            // authorization (index statique 23), marqué « jamais indexé » ; longueur en entier HPACK sur 7 bits.
+            byte[] auth = Encoding.ASCII.GetBytes("Bearer " + TelePass);
+            h.WriteByte(0x1F); h.WriteByte(0x08);
+            if (auth.Length < 127) h.WriteByte((byte)auth.Length);
+            else
+            {
+                h.WriteByte(127);
+                int n = auth.Length - 127;
+                while (n >= 128) { h.WriteByte((byte)(n % 128 + 128)); n /= 128; }
+                h.WriteByte((byte)n);
+            }
+            put(auth);
+        }
+        TeleFrame(hello, 1, 4, 1, h.ToArray());
+        // Message gRPC : non compressé, longueur sur 4 octets, contenu ; fin du flux montant.
+        var msg = new byte[5 + payload.Length];
+        Buffer.BlockCopy(TeleU32((uint)payload.Length), 0, msg, 1, 4);
+        Buffer.BlockCopy(payload, 0, msg, 5, payload.Length);
+        TeleFrame(hello, 0, 1, 1, msg);
+        return hello.ToArray();
+    }
+
+    // Appel gRPC simple (une question, une réponse). null : pas de réponse ou refus du jeu.
+    static byte[] TeleCall(string method, byte[] payload, int timeoutMs)
+    {
+        using (var tcp = new TcpClient())
+        {
+            var ar = tcp.BeginConnect(IPAddress.Loopback, TelePort, null, null);
+            if (!ar.AsyncWaitHandle.WaitOne(1000) || !tcp.Connected) return null;
+            tcp.EndConnect(ar);
+            tcp.NoDelay = true;
+            var s = tcp.GetStream();
+            s.ReadTimeout = timeoutMs;
+            byte[] first = TeleHello(method, payload);
+            s.Write(first, 0, first.Length);
+            var data = new MemoryStream();
+            var head = new byte[9];
+            while (true)
+            {
+                TeleReadFull(s, head, 9);
+                int len = (head[0] << 16) | (head[1] << 8) | head[2], type = head[3], flags = head[4];
+                int stream = ((head[5] & 0x7F) << 24) | (head[6] << 16) | (head[7] << 8) | head[8];
+                if (len > (1 << 24)) throw new InvalidDataException("trame trop grande");
+                var p = new byte[len];
+                TeleReadFull(s, p, len);
+                if (type == 0 && stream == 1)
+                {
+                    bool padded = (flags & 0x8) != 0;
+                    data.Write(p, padded ? 1 : 0, len - (padded ? p[0] + 1 : 0));
+                }
+                else if (type == 3 || type == 7) return null;
+                else if (type == 4 && (flags & 1) == 0) TeleFrame(s, 4, 1, 0, new byte[0]);
+                else if (type == 6 && (flags & 1) == 0) TeleFrame(s, 6, 1, 0, p);
+                if (stream == 1 && (type == 0 || type == 1) && (flags & 1) != 0) break;
+            }
+            byte[] all = data.ToArray();
+            if (all.Length < 5 || all[0] != 0) return null;
+            int n = (all[1] << 24) | (all[2] << 16) | (all[3] << 8) | all[4];
+            if (n < 0 || n > all.Length - 5) return null;
+            var r = new byte[n];
+            Buffer.BlockCopy(all, 5, r, 0, n);
+            return r;
+        }
+    }
+
+    static ulong TeleVar(byte[] b, ref int i)
+    {
+        ulong v = 0;
+        for (int shift = 0; ; shift += 7) { byte c = b[i++]; v |= (ulong)(c & 0x7F) << shift; if (c < 128) return v; }
+    }
+
+    static int TrigCount() { var t = TrigNames; return t == null ? 0 : t.Length; }
+
+    static readonly string[] TrigStatus = { "inconnu", "ok", "action_inconnue", "indisponible", "trop_rapide", "echec", "maintien_refuse", "filtree" };
+
+    // Appel direct d'une action du jeu (TriggerGameAction), sans touche. Seulement un nom de la liste donnée par le jeu,
+    // et une seule action par appui : aucune répétition ni enchaînement automatique.
+    static void TrigSend(Stream s, Dictionary<string, string> q)
+    {
+        string name; q.TryGetValue("n", out name);
+        var known = TrigNames;
+        string result;
+        if (known == null || name == null || Array.IndexOf(known, name) < 0) result = "action_inconnue";
+        else if (DryRun && TelePort == 2942) result = "ok";   // simulation : rien n'est envoyé au vrai jeu
+        else
+        {
+            byte[] n = Encoding.UTF8.GetBytes(name);
+            var m = new MemoryStream();
+            m.WriteByte(0x0A); m.WriteByte((byte)n.Length); m.Write(n, 0, n.Length);   // action_name ; noms du jeu < 128 octets
+            byte[] r = null;
+            try { lock (TrigGate) r = n.Length < 128 ? TeleCall("/sc.game.telemetry.v1.GameTelemetryService/TriggerGameAction", m.ToArray(), 1500) : null; }
+            catch (Exception) { }
+            if (r == null) result = "sans_reponse";
+            else
+            {
+                int status = 0;
+                try
+                {
+                    for (int i = 0; i < r.Length; )
+                    {
+                        int key = (int)TeleVar(r, ref i);
+                        if ((key & 7) == 0) { int v = (int)TeleVar(r, ref i); if (key >> 3 == 1) status = v; }
+                        else if ((key & 7) == 2) { int l = (int)TeleVar(r, ref i); i += l; }
+                        else break;
+                    }
+                }
+                catch (Exception) { }
+                result = status > 0 && status < TrigStatus.Length ? TrigStatus[status] : "inconnu";
+            }
+        }
+        Log("action directe " + Regex.Replace(name ?? "", @"[^\w]", "") + " : " + result);
+        Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"r\":" + Json(result) + "}"));
+    }
+
+    // Actions que le jeu accepte de déclencher (ListTriggerableActions, lecture seule) : perso\actions-jeu.json.
+    static void TeleListActions()
+    {
+        try
+        {
+            byte[] r = TeleCall("/sc.game.telemetry.v1.GameTelemetryService/ListTriggerableActions", new byte[0], 5000);
+            if (r == null) { Log("actions du jeu : liste refusee (option Telemetry Trigger Actions sur Oui ?)"); return; }
+            var rows = new List<string>();
+            var names = new List<string>();
+            for (int i = 0; i < r.Length; )
+            {
+                int key = (int)TeleVar(r, ref i);
+                if ((key & 7) != 2) { if ((key & 7) == 0) { TeleVar(r, ref i); continue; } throw new InvalidDataException("champ inattendu"); }
+                int end = (int)TeleVar(r, ref i); end += i;
+                if (key >> 3 != 1) { i = end; continue; }
+                string name = "", cat = ""; bool hold = false;
+                while (i < end)
+                {
+                    int k = (int)TeleVar(r, ref i);
+                    if ((k & 7) == 0) { ulong v = TeleVar(r, ref i); if (k >> 3 == 3) hold = v != 0; }
+                    else if ((k & 7) == 2)
+                    {
+                        int n = (int)TeleVar(r, ref i);
+                        string t = Encoding.UTF8.GetString(r, i, n); i += n;
+                        if (k >> 3 == 1) name = t; else if (k >> 3 == 2) cat = t;
+                    }
+                    else throw new InvalidDataException("champ inattendu");
+                }
+                i = end;
+                if (!hold) names.Add(name);   // actions à maintenir : le jeu veut une durée fixe, le clavier reste meilleur
+                rows.Add("{\"name\":" + Json(name) + ",\"category\":" + Json(cat) + ",\"hold\":" + (hold ? "true" : "false") + "}");
+            }
+            File.WriteAllText(Path.Combine(Path.Combine(Root, "perso"), "actions-jeu.json"), "[\n" + string.Join(",\n", rows.ToArray()) + "\n]", new UTF8Encoding(false));
+            TrigNames = names.ToArray();
+            Log("actions du jeu : " + rows.Count + " declenchables (perso/actions-jeu.json)");
+        }
+        catch (Exception e) { Log("actions du jeu : liste illisible (" + e.Message + ")"); }
+    }
+
     // Une session : connexion, appel TelemetryStream, lecture jusqu'à la fin du flux ou la coupure.
     static bool TeleSession()
     {
         using (var tcp = new TcpClient())
         {
             var ar = tcp.BeginConnect(IPAddress.Loopback, TelePort, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(1000) || !tcp.Connected) return false;
+            if (!ar.AsyncWaitHandle.WaitOne(1000) || !tcp.Connected) { TeleRefused = false; return false; }
             tcp.EndConnect(ar);
             tcp.NoDelay = true;
+            TeleLoadPass();
+            TeleTcp = tcp;
             var s = tcp.GetStream();
             s.ReadTimeout = 30000;
 
-            var hello = new MemoryStream();
-            byte[] preface = Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
-            hello.Write(preface, 0, preface.Length);
-            TeleFrame(hello, 4, 0, 0, new byte[] { 0, 2, 0, 0, 0, 0, 0, 4, 0x7F, 0xFF, 0xFF, 0xFF });   // pas de push, grande fenêtre
-            TeleFrame(hello, 8, 0, 0, TeleU32(0x7FFF0000));                                             // fenêtre de connexion
-            // En-têtes HPACK sans compression : POST, http, chemin, hôte, application/grpc, te: trailers.
-            var h = new MemoryStream();
-            Action<byte[]> put = x => h.Write(x, 0, x.Length);
-            Action<string> str = x => { byte[] t = Encoding.ASCII.GetBytes(x); h.WriteByte((byte)t.Length); put(t); };
-            h.WriteByte(0x83); h.WriteByte(0x86);
-            h.WriteByte(0x04); str(TeleMethod);
-            h.WriteByte(0x01); str("127.0.0.1:" + TelePort);
-            h.WriteByte(0x0F); h.WriteByte(0x10); str("application/grpc");
-            h.WriteByte(0x00); str("te"); str("trailers");
-            TeleFrame(hello, 1, 4, 1, h.ToArray());
-            TeleFrame(hello, 0, 1, 1, new byte[5]);   // requête vide, fin du flux montant
-            byte[] first = hello.ToArray();
+            byte[] first = TeleHello(TeleMethod, new byte[0]);
             s.Write(first, 0, first.Length);
 
             var buf = new MemoryStream();
@@ -877,7 +1085,7 @@ public static class ScPanel
                         {
                             try { TeleMessage(all, pos + 5, mlen); }
                             catch (Exception e) { Log("telemetrie : message illisible (" + e.Message + ")"); }
-                            if (!announced) { announced = true; Log("telemetrie : donnees du jeu recues"); }
+                            if (!announced) { announced = true; TeleRefused = false; Log("telemetrie : donnees du jeu recues"); ThreadPool.QueueUserWorkItem(_ => TeleListActions()); }
                         }
                         pos += 5 + mlen;
                     }
@@ -893,7 +1101,16 @@ public static class ScPanel
                     }
                     if ((flags & 1) != 0) return true;
                 }
-                else if (type == 1 && stream == 1 && (flags & 1) != 0) return true;   // en-têtes de fin
+                else if (type == 1 && stream == 1 && (flags & 1) != 0)                // en-têtes de fin
+                {
+                    if (!announced)
+                    {
+                        if (!TeleRefused) Log("telemetrie : refusee par le jeu, mot de passe " + (string.IsNullOrEmpty(TelePass) ? "absent" : "errone ?") + " (panneau : menu Options)");
+                        TeleRefused = true;
+                        return false;
+                    }
+                    return true;
+                }
                 else if (type == 3 || type == 7) return true;                          // RST_STREAM, GOAWAY
                 else if (type == 4 && (flags & 1) == 0) TeleFrame(s, 4, 1, 0, new byte[0]);   // SETTINGS → accusé
                 else if (type == 6 && (flags & 1) == 0) TeleFrame(s, 6, 1, 0, p);             // PING → réponse
@@ -913,13 +1130,14 @@ public static class ScPanel
                     if (TeleSession()) connected = true;
                 }
                 catch (Exception) { }
+                TrigNames = null;
                 if (connected)
                 {
                     connected = false;
                     Log("telemetrie : flux du jeu ferme, nouvel essai dans 3 s");
                 }
             }
-            Thread.Sleep(3000);
+            TeleWake.WaitOne(TeleRefused ? 15000 : 3000);
         }
     }
 
@@ -1094,6 +1312,14 @@ public static class ScPanel
         if (path == "/api/beat") { Reply(s, 200, "ok"); return; }
         // La tablette interroge l'état chaque seconde, ce qui sert aussi de battement.
         if (path == "/api/state") { Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(StateJson())); return; }
+        if (path == "/api/action") { TrigSend(s, q); return; }
+        if (path == "/api/actions")
+        {
+            var t = TrigNames ?? new string[0];
+            Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("[" + string.Join(",", Array.ConvertAll<string, string>(t, Json)) + "]"));
+            return;
+        }
+        if (path == "/api/telemetrie/pass") { TeleSetPass(s, body); return; }
         if (path == "/api/release") { ReleaseAll("demande de la tablette"); Reply(s, 200, "ok"); return; }
         if (path == "/api/binds/write") { WriteBinds(s, q, body); return; }
         if (path == "/api/binds/restore") { RestoreBinds(s); return; }

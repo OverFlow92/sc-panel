@@ -307,6 +307,11 @@
   .btn.armed .keys::after { content: " · confirmer"; color: var(--red); }
   @keyframes armed { to { background: rgba(242, 86, 75, .25); border-color: var(--red); } }
 
+  .btn .keys.direct-tag { display: none; color: var(--cyan); }
+  .btn.direct .keys { display: none; }
+  .btn.direct .keys.direct-tag { display: inline; }
+  .btn.unbound.direct { border-style: solid; border-color: var(--line); }
+  .btn.unbound.direct::after { content: none; }
   .btn.unbound { border-style: dashed; border-color: var(--amber); }
   .btn.unbound::after { content: "!"; position: absolute; top: 4px; left: 8px; font-weight: 700; color: var(--amber); }
   .led { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; }
@@ -363,6 +368,17 @@
   #catalog[hidden] { display: none; }
   #binds { position: fixed; inset: 0; z-index: 41; display: flex; flex-direction: column; background: var(--bg); }
   #binds[hidden] { display: none; }
+  #telepass { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--bg); }
+  #telepass[hidden] { display: none; }
+  #telepass .binds-title { flex: 1; align-self: center; font-size: 16px; color: var(--cyan); }
+  #telepass-form { padding: 4px 16px 20px; max-width: 640px; line-height: 1.45; overflow-y: auto; }
+  #telepass-form code { word-break: break-all; font-size: 13px; }
+  #telepass-in { width: 100%; min-height: 48px; margin: 4px 0 10px; padding: 10px 12px; box-sizing: border-box; font: 18px ui-monospace, Consolas, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--cyan); border-radius: 8px; }
+  #telepass-msg { min-height: 1.5em; font-weight: 600; }
+  #telepass-msg.ok { color: var(--green); } #telepass-msg.warn { color: var(--amber); }
+  #telepass-form .note { color: var(--muted); font-size: 13px; }
+  .tele-pass-btn { min-height: 44px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 8px; color: var(--amber); font: inherit; }
+  .tele-pass-btn[hidden] { display: none; }
   #install { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--bg); }
   #install[hidden] { display: none; }
   #install .binds-title { flex: 1; align-self: center; font-size: 16px; color: var(--cyan); }
@@ -592,7 +608,7 @@
   body.mfd .btn.warn { background: linear-gradient(180deg, rgba(245, 181, 60, .14), rgba(245, 181, 60, .03)); }
   body.mfd .btn.danger { background: linear-gradient(180deg, rgba(242, 86, 75, .16), rgba(242, 86, 75, .03)); }
   body.mfd .btn.pressed { background: rgba(var(--accent-rgb), .38); box-shadow: none; }
-  body.mfd .btn.unbound { border-style: dashed; border-color: var(--amber); }
+  body.mfd .btn.unbound:not(.direct) { border-style: dashed; border-color: var(--amber); }
   body.mfd .led { border-radius: 0; width: 16px; height: 4px; }
   body.mfd .btn.on .led { box-shadow: 0 0 8px var(--green); }
   body.mfd .btn.on { background: linear-gradient(180deg, rgba(69, 223, 138, .26), rgba(69, 223, 138, .08)); border-color: rgba(69, 223, 138, .75); }
@@ -822,6 +838,19 @@
   </div>
   <div class="cat-info" id="cat-info"></div>
   <ol id="cat-list"></ol>
+</div>
+<div id="telepass" hidden>
+  <div class="cat-head">
+    <b class="binds-title">Mot de passe de télémétrie du jeu</b>
+    <button class="tool" id="telepass-close">Fermer</button>
+  </div>
+  <form id="telepass-form" autocomplete="off">
+    <p>Depuis la 5.0, Star Citizen ne donne ses données qu'avec ce mot de passe. Dans le jeu : <b>Options</b> → « Game Telemetry Passphrase » (parfois affiché <code>@pause_OptionsGameTelemetryPassphrase</code>). « Telemetry Enabled » doit être sur Oui.</p>
+    <input id="telepass-in" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1000" placeholder="mot-mot-mot">
+    <div><button class="tool" type="button" id="telepass-eye">Afficher</button> <button class="tool active" type="submit">Enregistrer</button></div>
+    <p id="telepass-msg" role="status"></p>
+    <p class="note">Tu l'as régénéré dans le jeu ? Saisis le nouveau ici : il remplace l'ancien. Il reste sur ton PC, chiffré, et n'est jamais réaffiché.</p>
+  </form>
 </div>
 <div id="install" hidden>
   <div class="cat-head">
@@ -1211,6 +1240,17 @@ function parseCustom(customXml) {
   return custom;
 }
 
+// La 5.0 a changé des actions de groupe (portes, verrous, tourelles à distance). On retrouve l'action dans l'autre
+// groupe : les boutons perso et les favoris d'avant marchent toujours, et le panneau reste utilisable en 4.x.
+const MOVED = [[/^(?:spaceship|vehicle)_general\/(v_(?:toggle_all|open_all|close_all|lock_all|unlock_all)_(?:doors|doorlocks|ports|portlocks))$/, 'seat_general/'],
+  [/^seat_general\/(v_(?:toggle_all|open_all|close_all|lock_all|unlock_all)_(?:doors|doorlocks|ports|portlocks))$/, 'spaceship_general/'],
+  [/^turret_movement\/(turret_remote_cycle_(?:next|prev))$/, 'turret_advanced/'], [/^turret_advanced\/(turret_remote_cycle_(?:next|prev))$/, 'turret_movement/']];
+function movedAction(id, actions) {
+  if (!id || actions[id]) return id;
+  for (const [rx, group] of MOVED) { const m = id.match(rx); if (m && actions[group + m[1]]) return group + m[1]; }
+  return id;
+}
+
 function applyBinds(layout, defaults, customXml) {
   const actions = (defaults && defaults.actions) || {};
   const modes = (defaults && defaults.activationModes) || {};
@@ -1221,6 +1261,7 @@ function applyBinds(layout, defaults, customXml) {
   const report = { withAction: 0, unbound: [], missing: [], loneMods: [] };
   for (const p of layout.pages) for (const g of p.groups) for (const def of g.buttons) {
     if (!def.action) continue;
+    def.action = movedAction(def.action, actions);
     if (def.fallbackKeys === undefined) def.fallbackKeys = def.keys || '';
     report.withAction++;
     if (!defaults) continue;
@@ -1384,6 +1425,58 @@ function makeChat(def) {
 }
 
 // opts (téléphone) : label ou icon à la place du nom, big, color, onFire appelé à l'envoi.
+// --- Appel direct des actions (5.0+) ---------------------------------------------
+// Le jeu publie la liste des actions qu'il accepte de déclencher sans touche. Un bouton dont l'action y figure
+// l'appelle directement ; sinon, ou si l'API est coupée, il envoie sa touche comme avant.
+// layout.json : "direct": "autre_action" impose une action équivalente, "direct": false garde toujours la touche.
+let directNames = new Set(), directCount = -1, directLoading = false;
+let directChoice = store.get('sc-direct') || 'on';
+const directButtons = new Map();
+function directFor(def) {
+  if (directChoice === 'off' || def.direct === false) return null;
+  const name = def.direct || (def.action || '').split('/').pop();
+  return name && directNames.has(name) ? name : null;
+}
+function paintDirect() {
+  for (const [el, def] of directButtons) {
+    if (!el.isConnected && el.dataset.seen) { directButtons.delete(el); continue; }
+    if (el.isConnected) el.dataset.seen = '1';
+    el.classList.toggle('direct', !!directFor(def));
+  }
+}
+async function directSync(s) {
+  const n = s.trig || 0;
+  if (n === directCount || directLoading) return;
+  directLoading = true;
+  try {
+    let names = [];
+    if (n) {
+      const r = await fetch('/api/actions?t=' + encodeURIComponent(token), { method: 'POST' });
+      if (!r.ok) return;
+      names = await r.json();
+    }
+    directNames = new Set(names);
+    directCount = n;
+    paintDirect();
+  } catch (e) {} finally { directLoading = false; }
+}
+const DIRECT_ERR = { indisponible: 'pas disponible ici', trop_rapide: 'trop rapide, réessaie', echec: 'le jeu a refusé', maintien_refuse: 'le jeu a refusé',
+  sans_reponse: 'le jeu ne répond pas', inconnu: 'réponse inconnue du jeu' };
+// sendKey : la touche d'origine, utilisée seulement si le jeu dit clairement qu'il ne connaît pas l'action. Après un
+// silence du jeu on ne renvoie rien : l'action a pu partir, et un interrupteur basculerait deux fois.
+function sendDirect(name, def, sendKey, onFail) {
+  api('action', { n: name }, j => {
+    if (j.r === 'ok') return;
+    if (j.r === 'action_inconnue' || j.r === 'filtree') {
+      directNames.delete(name);
+      paintDirect();
+      if (!def.missing && !def.unbound) { sendKey(); return; }
+    }
+    onFail();
+    toast((def.gameLabel || def.label) + ' : ' + (DIRECT_ERR[j.r] || 'non accepté par le jeu'));
+  });
+}
+
 function makeButton(def, opts = {}) {
   if (def.jog) return makeJog(def);
   if (isWheel(def.keys)) return makeWheel(def);
@@ -1418,6 +1511,11 @@ function makeButton(def, opts = {}) {
   // Ces modes envoient une séquence complète au premier contact, quelle que soit la durée de l'appui.
   const oneShot = brief || mode === 'long' || mode === 'double';
   el.append(label, keys);
+  if (def.action || def.direct) {
+    el.append(node('span', 'keys direct-tag', 'direct'));
+    directButtons.set(el, def);
+    el.classList.toggle('direct', !!directFor(def));
+  }
   if (mode === 'toggle') {
     const led = document.createElement('span');
     led.className = 'led';
@@ -1432,6 +1530,7 @@ function makeButton(def, opts = {}) {
   if (TELE_BADGES[def.action]) { el.dataset.badge = def.action; teleBadges.add(el); }
 
   let down = false;
+  let sentDirect = false;
   let armTimer = null;
   const disarm = () => { clearTimeout(armTimer); el.classList.remove('armed'); };
 
@@ -1446,20 +1545,27 @@ function makeButton(def, opts = {}) {
       return;
     }
     disarm();
-    if (def.missing) { toast('Pas de touche pour « ' + (def.gameLabel || def.label) + ' » : assigne-la dans le jeu', 'info'); return; }
+    const direct = directFor(def);
+    if (!direct && def.missing) { toast('Pas de touche pour « ' + (def.gameLabel || def.label) + ' » : assigne-la dans le jeu', 'info'); return; }
     el.setPointerCapture(e.pointerId);
     down = true;
     el.classList.add('pressed');
     buzz();
     const timing = (lastLayout && lastLayout.layerPress) || {};
-    if (brief) api('key', { a: 'press', k: def.keys, ms: def.ms || 60, ...timing });
+    sentDirect = !!direct;
+    if (direct) sendDirect(direct, def, () => {
+      if (mode === 'long') api('key', { a: 'press', k: def.keys, ms: def.ms || 800, ...timing });
+      else if (mode === 'double') api('key', { a: 'double', k: def.keys });
+      else api('key', { a: 'press', k: def.keys, ms: def.ms || 60, ...timing });
+    }, () => { if (mode === 'toggle' && !el.classList.contains('synced')) el.classList.toggle('on'); });
+    else if (brief) api('key', { a: 'press', k: def.keys, ms: def.ms || 60, ...timing });
     else if (mode === 'long') api('key', { a: 'press', k: def.keys, ms: def.ms || 800, ...timing });
     else if (mode === 'double') api('key', { a: 'double', k: def.keys });
     else { api('key', { a: 'down', k: def.keys }); cancels.add(cancel); }
     if (opts.onFire) opts.onFire();
     // Animations après l'envoi : elles ne retardent jamais la touche.
     fxPress(el, e);
-    if (mode === 'long') fxHold(el, (timing.lead || 0) + (def.ms || 800));
+    if (mode === 'long' && !direct) fxHold(el, (timing.lead || 0) + (def.ms || 800));
   });
 
   // Relâche locale sans rien envoyer (le serveur est prévenu par /api/release).
@@ -1468,7 +1574,7 @@ function makeButton(def, opts = {}) {
   const end = () => {
     if (!down) return;
     cancel();
-    if (!oneShot) api('key', { a: 'up', k: def.keys });
+    if (!oneShot && !sentDirect) api('key', { a: 'up', k: def.keys });
     if (mode === 'toggle') el.classList.toggle('on');
   };
   el.addEventListener('pointerup', end);
@@ -1560,7 +1666,7 @@ function planBinds() {
   const plan = [];
   for (const b of buttons) {
     if (!b.action || !b.actionId || seen.has(b.actionId)) continue;
-    if (!(b.unbound || b.viaProfile)) continue;
+    if (!(b.unbound || b.viaProfile) || directFor(b)) continue;
     seen.add(b.actionId);
     const [map, name] = b.actionId.split('/');
     const dbl = b.mode === 'double';
@@ -1627,6 +1733,55 @@ function mergeBinds(xmlText, plan) {
   }
   return new XMLSerializer().serializeToString(doc).replace(/\n\s*\n/g, '\n');
 }
+
+// Mot de passe de télémétrie (5.0+) : envoyé au PC dans le corps de la requête, jamais relu ni gardé ici.
+let telePassTimer = null;
+function closeTelePass() {
+  clearInterval(telePassTimer);
+  document.getElementById('telepass-in').value = '';
+  document.getElementById('telepass').hidden = true;
+}
+function telePassMsg(text, cls) {
+  const m = document.getElementById('telepass-msg');
+  m.textContent = text; m.className = cls || '';
+}
+function openTelePass() {
+  const input = document.getElementById('telepass-in');
+  input.value = ''; input.type = 'password';
+  document.getElementById('telepass-eye').textContent = 'Afficher';
+  telePassMsg(lastTeleState && lastTeleState.teleRefused ? 'Le jeu refuse l\'accès : mot de passe absent ou faux.' : '', 'warn');
+  document.getElementById('telepass').hidden = false;
+  input.focus();
+}
+document.getElementById('telepass-close').addEventListener('click', closeTelePass);
+document.getElementById('telepass-eye').addEventListener('click', e => {
+  const input = document.getElementById('telepass-in'), show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  e.target.textContent = show ? 'Masquer' : 'Afficher';
+});
+document.getElementById('telepass-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const input = document.getElementById('telepass-in'), pass = input.value.trim();
+  if (!pass) { telePassMsg('Saisis le mot de passe affiché par le jeu.', 'warn'); return; }
+  clearInterval(telePassTimer);
+  telePassMsg('Enregistrement…');
+  try {
+    const r = await fetch('/api/telemetrie/pass?t=' + encodeURIComponent(token), { method: 'POST', body: pass });
+    if (!r.ok) { telePassMsg('Refusé : ' + await r.text(), 'warn'); return; }
+  } catch (err) { telePassMsg('Le PC ne répond pas.', 'warn'); return; }
+  input.value = '';
+  telePassMsg('Enregistré, essai avec le jeu…');
+  const start = Date.now();
+  telePassTimer = setInterval(() => {
+    const s = lastTeleState, wait = Date.now() - start;
+    if (wait < 1500) return;
+    if (s && s.tele && s.now - s.tele.at < 3000) telePassMsg('Ça marche : télémétrie en direct.', 'ok');
+    else if (s && s.teleRefused) telePassMsg('Le jeu refuse ce mot de passe. Vérifie-le dans ses options.', 'warn');
+    else if (wait > 12000) telePassMsg('Enregistré. Le jeu ne répond pas : il sera utilisé quand le jeu tournera.', 'warn');
+    else return;
+    clearInterval(telePassTimer);
+  }, 500);
+});
 
 // Aide à l'installation : la tablette doit faire confiance à l'autorité locale du PC (outils/certificat.ps1).
 const INSTALL_STEPS = {
@@ -1868,7 +2023,9 @@ const TELE_LINKS = {
   'lights_controller/v_lights': d => !!d.lights_enabled,
   // Portes : un seul état pour tout le vaisseau (1 ouvert / 2 fermé, 1 déverrouillé / 2 verrouillé) ; absent si le vaisseau n'en a pas.
   'spaceship_general/v_toggle_all_doors': d => d.doors && d.doors.open_state ? d.doors.open_state === 1 : null,
+  'seat_general/v_toggle_all_doors': d => d.doors && d.doors.open_state ? d.doors.open_state === 1 : null,
   'spaceship_general/v_toggle_all_doorlocks': d => d.doors && d.doors.lock_state ? d.doors.lock_state === 2 : null,
+  'seat_general/v_toggle_all_doorlocks': d => d.doors && d.doors.lock_state ? d.doors.lock_state === 2 : null,
   'spaceship_movement/v_ifcs_toggle_gforce_safety': IFCS_ON('ifcs_g_safe'),
   'spaceship_movement/v_ifcs_toggle_esp': IFCS_ON('ifcs_esp'),
   'spaceship_movement/v_ifcs_speed_limiter_toggle': IFCS_ON('ifcs_speed_limiter'),
@@ -2088,7 +2245,10 @@ function buildTele(p, page) {
   const head = node('div', 'tele-head');
   const status = node('b', '', 'Télémétrie : en attente…');
   const rawBtn = node('button', 'tele-raw-btn', 'Données brutes');
-  head.append(status, rawBtn);
+  const passBtn = node('button', 'tele-pass-btn', 'Saisir le mot de passe');
+  passBtn.hidden = true;
+  passBtn.addEventListener('click', openTelePass);
+  head.append(status, passBtn, rawBtn);
   const dash = node('div', 'ck');
   const cols = node('div', 'tele-cols');
   cols.hidden = true;
@@ -2242,9 +2402,11 @@ function buildTele(p, page) {
   teleView = s => {
     if (page.hidden) return;
     const data = teleFresh(s);
+    passBtn.hidden = !!data || !s.teleRefused;
     status.className = data ? 'ok' : 'warn';
     status.textContent = data ? 'Télémétrie : en direct (' + (s.now - s.tele.at) + ' ms)'
       : s.teleOn === false ? 'Télémétrie : désactivée (activer-telemetrie.ps1, voir le README)'
+      : s.teleRefused ? 'Télémétrie : refusée par le jeu, mot de passe absent ou faux'
       : s.tele ? 'Télémétrie : plus de nouvelles du jeu' : 'Télémétrie : absente (jeu fermé ou API non activée, voir le README)';
     if (!data) return;
     if (cols.hidden) drawDash(data, s); else drawRaw(data, s);
@@ -2346,7 +2508,7 @@ function buildVoyants(p, page) {
     if (page.hidden) return;
     const data = teleFresh(s);
     page.classList.toggle('voy-dead', !data);
-    status.textContent = data ? 'TÉLÉMÉTRIE EN DIRECT' : s.teleOn === false ? 'TÉLÉMÉTRIE DÉSACTIVÉE · VOIR LE README' : s.tele ? 'TÉLÉMÉTRIE PERDUE' : 'TÉLÉMÉTRIE ABSENTE · JEU FERMÉ OU API NON ACTIVÉE';
+    status.textContent = data ? 'TÉLÉMÉTRIE EN DIRECT' : s.teleOn === false ? 'TÉLÉMÉTRIE DÉSACTIVÉE · VOIR LE README' : s.teleRefused ? 'TÉLÉMÉTRIE REFUSÉE · MOT DE PASSE DU JEU' : s.tele ? 'TÉLÉMÉTRIE PERDUE' : 'TÉLÉMÉTRIE ABSENTE · JEU FERMÉ OU API NON ACTIVÉE';
     if (!data) return;
     board.innerHTML = '';
     const ship = data.vehicle && data.vehicle.state;
@@ -2398,7 +2560,7 @@ function buildVoyants(p, page) {
 // Bandeau d'alarme visible sur toutes les pages : alarmes calculées depuis la télémétrie du jeu.
 function showAlarms(s) {
   const bar = document.getElementById('alarm');
-  if (s) lastTeleState = s;
+  if (s) { lastTeleState = s; directSync(s); }
   const data = lastTeleState ? teleFresh(lastTeleState) : null;
   const n = teleAlarmList.length;
   // Sans télémétrie : pas de bandeau (comme la v1.4). Avec : toujours affiché, à la même place.
@@ -3052,6 +3214,12 @@ document.getElementById('modules').addEventListener('click', e => {
   inst.title = 'Plein écran sans barre d\'adresse, icône sur l\'écran d\'accueil';
   inst.addEventListener('click', () => { menu.hidden = true; openInstall(); });
   menu.append(inst);
+  // Serveur Windows avec télémétrie active seulement (le serveur Linux ne la lit pas).
+  if (lastTeleState && lastTeleState.teleOn) {
+    const tp = node('button', 'tool wide-tool', 'Mot de passe de télémétrie…');
+    tp.addEventListener('click', () => { menu.hidden = true; openTelePass(); });
+    menu.append(tp);
+  }
   const optionalPages = lastLayout.pages.filter(p => p.optional);
   if (optionalPages.length) menu.append(node('h3', '', 'ONGLETS'));
   for (const p of optionalPages) {
@@ -3082,6 +3250,23 @@ document.getElementById('modules').addEventListener('click', e => {
     styles.append(b);
   }
   menu.append(styles);
+  if (lastTeleState && lastTeleState.trig) {
+    menu.append(node('h3', '', 'ENVOI DES ACTIONS'));
+    const ways = node('div', 'themes');
+    for (const [id, text] of [['on', 'Direct'], ['off', 'Clavier']]) {
+      const b = node('button', 'tool' + (directChoice === id ? ' active' : ''), text);
+      b.title = { on: 'Le jeu exécute l\'action sans touche quand il l\'accepte, sinon touche clavier', off: 'Toujours par les touches clavier' }[id];
+      b.addEventListener('click', () => {
+        directChoice = id;
+        store.set('sc-direct', id);
+        paintDirect();
+        menu.hidden = true;
+        toast('Actions : ' + text.toLowerCase(), 'info');
+      });
+      ways.append(b);
+    }
+    menu.append(ways);
+  }
   menu.append(node('h3', '', 'ANIMATIONS'));
   const anims = node('div', 'themes');
   for (const [id, text] of [['full', 'Complètes'], ['soft', 'Discrètes'], ['off', 'Aucune']]) {
@@ -3253,6 +3438,9 @@ Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-je
     if (persoError) setTimeout(() => toast('perso/layout.json invalide : ' + persoError), 1500);
     gameDefaults = defaults;
     gameCustomXml = custom;
+    const known = (defaults && defaults.actions) || {};
+    favorites = [...new Set(favorites.map(id => movedAction(id, known)))];
+    for (const id of Object.keys(favKeys)) { const to = movedAction(id, known); if (to !== id && !favKeys[to]) favKeys[to] = favKeys[id]; }
     bootInfo = { actions: defaults && defaults.actions ? Object.keys(defaults.actions).length : 0, avoid: (layout.eviter || []).length };
     setAvoid(layout.eviter);
     setPilotMods(defaults);
@@ -3261,8 +3449,12 @@ Promise.all([fetch('/layout.json').then(r => r.json()), optional('/raccourcis-je
     render(layout);
     if (report.loneMods.length) toast('Assigné à un modificateur seul dans le jeu, à refaire : ' + report.loneMods.slice(0, 3).join(', '));
     else if (report.withAction && !defaults) toast('Raccourcis du jeu indisponibles : relance le serveur, ou lance Extraire-raccourcis.bat', 'info');
-    else if (report.missing.length) toast(report.missing.length + ' bouton(s) sans raccourci dans le jeu : ' + report.missing.slice(0, 3).join(', '), 'info');
-    else if (report.unbound.length) toast(report.unbound.length + ' bouton(s) à assigner dans le jeu : ' + report.unbound.slice(0, 3).join(', '), 'info');
+    // Après un court délai : les boutons que le jeu accepte en direct n'ont pas besoin de touche.
+    else setTimeout(() => {
+      const todo = layout.pages.flatMap(p => p.groups.flatMap(g => g.buttons)).filter(d => (d.missing || d.unbound) && !directFor(d));
+      const none = todo.filter(d => d.missing), list = none.length ? none : todo;
+      if (list.length) toast(list.length + (none.length ? ' bouton(s) sans raccourci dans le jeu : ' : ' bouton(s) à assigner dans le jeu : ') + list.slice(0, 3).map(d => d.label).join(', '), 'info');
+    }, 3000);
   })
   .catch(e => {
     document.getElementById('main').innerHTML = '';

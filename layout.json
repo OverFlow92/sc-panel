@@ -33,7 +33,7 @@
         {
           "name": "Navigation", "column": 3, "grid": 2,
           "buttons": [
-            { "label": "Quantique", "action": "spaceship_movement/v_master_mode_cycle_long", "keys": "b", "color": "accent" },
+            { "label": "Quantique", "action": "spaceship_movement/v_master_mode_cycle_long", "keys": "b", "color": "accent", "direct": "v_master_mode_cycle" },
             { "label": "Carte stellaire", "action": "spaceship_hud/v_starmap", "keys": "f2" },
             { "label": "Ping", "action": "spaceship_radar/v_invoke_ping", "keys": "tab" },
             { "label": "Mode scan", "action": "seat_general/v_toggle_scan_mode", "keys": "v" },
@@ -58,8 +58,8 @@
             { "label": "Atterrissage auto", "action": "spaceship_movement/v_autoland", "keys": "n", "mode": "long", "ms": 1000 },
             { "label": "Zone de chargement", "action": "spaceship_movement/v_atc_loading_area_request", "keys": "ralt+n", "mode": "tap" },
             { "label": "Wing fold", "action": "spaceship_movement/v_transform_cycle", "keys": "lalt+k", "mode": "toggle", "tap": true },
-            { "label": "Open/Close Door", "action": "spaceship_general/v_toggle_all_doors", "keys": "ralt+backslash" },
-            { "label": "Verrous de quai", "action": "spaceship_general/v_toggle_all_portlocks", "keys": "ralt+k" }
+            { "label": "Open/Close Door", "action": "seat_general/v_toggle_all_doors", "keys": "ralt+backslash" },
+            { "label": "Verrous de quai", "action": "seat_general/v_toggle_all_portlocks", "keys": "ralt+k" }
           ]
         }
       ]
@@ -175,8 +175,8 @@
             { "label": "Tourelle 2", "action": "seat_general/v_enter_remote_turret_2", "keys": "lalt+f2" },
             { "label": "Tourelle 3", "action": "seat_general/v_enter_remote_turret_3", "keys": "lalt+f3" },
             { "label": "Sortir", "action": "turret_movement/turret_remote_exit", "keys": "y", "mode": "tap" },
-            { "label": "◀ Précédente", "action": "turret_movement/turret_remote_cycle_prev", "keys": "a", "mode": "tap" },
-            { "label": "Suivante ▶", "action": "turret_movement/turret_remote_cycle_next", "keys": "d", "mode": "tap" },
+            { "label": "◀ Précédente", "action": "turret_advanced/turret_remote_cycle_prev", "keys": "a", "mode": "tap" },
+            { "label": "Suivante ▶", "action": "turret_advanced/turret_remote_cycle_next", "keys": "d", "mode": "tap" },
             { "label": "Recentrer", "action": "turret_advanced/turret_recenter", "keys": "c" },
             { "label": "Stabilisation", "action": "turret_movement/turret_gyromode", "keys": "e", "mode": "toggle" }
           ]
@@ -233,7 +233,7 @@
             { "label": "Quitter le siège", "action": "default/pl_exit", "keys": "y" },
             { "label": "Sortie d'urgence", "action": "seat_general/v_emergency_exit", "keys": "lshift+u", "mode": "tap", "color": "warn" },
             { "label": "Éjection", "action": "seat_general/v_eject", "keys": "ralt+y", "color": "danger", "confirm": true },
-            { "label": "Autodestruction", "action": "spaceship_general/v_self_destruct", "keys": "backspace", "mode": "momentary", "color": "danger", "confirm": true }
+            { "label": "Autodestruction", "action": "spaceship_general/v_self_destruct", "keys": "backspace", "mode": "momentary", "color": "danger", "confirm": true, "direct": false }
           ]
         },
         {
@@ -452,9 +452,9 @@
         {
           "name": "Réalité virtuelle (expérimental)",
           "buttons": [
-            { "label": "VR ON / OFF", "keys": "npdivide", "mode": "toggle", "color": "accent" },
-            { "label": "Recentrer", "keys": "np5" },
-            { "label": "Mode théâtre", "keys": "lalt+np5", "mode": "toggle" }
+            { "label": "VR ON / OFF", "keys": "npdivide", "mode": "toggle", "color": "accent", "direct": "hmd_toggle" },
+            { "label": "Recentrer", "keys": "np5", "direct": "hmd_recenter" },
+            { "label": "Mode théâtre", "keys": "lalt+np5", "mode": "toggle", "direct": "hmd_theater_mode_toggle" }
           ]
         }
       ]

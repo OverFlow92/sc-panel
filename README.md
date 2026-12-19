@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.6.1 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.7.0 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -137,7 +137,7 @@ Les textes reconnus sont ceux du jeu en français. Les noms de stations connus s
 
 ## Télémétrie du jeu (facultative)
 
-Star Citizen (version 4.10) peut ouvrir sur ton PC une petite interface locale qui décrit l'état de ton vaisseau et de ton personnage : alimentation, moteurs, boucliers, armes, train, vitesse, altitude, carburant, santé… SC Panel sait la lire avec son serveur Windows (`Lancer.bat`), sans rien installer de plus. **Elle est désactivée par défaut.** Sans elle, le panneau marche exactement comme avant, avec le `Game.log`.
+Star Citizen (depuis la version 4.10) peut ouvrir sur ton PC une petite interface locale qui décrit l'état de ton vaisseau et de ton personnage : alimentation, moteurs, boucliers, armes, train, vitesse, altitude, carburant, santé… SC Panel sait la lire avec son serveur Windows (`Lancer.bat`), sans rien installer de plus. **Elle est désactivée par défaut.** Sans elle, le panneau marche exactement comme avant, avec le `Game.log`.
 
 Ce qu'elle ajoute :
 
@@ -152,15 +152,19 @@ Ce qu'elle ajoute :
 2. **Quitte complètement le launcher RSI** : clic droit sur son icône près de l'horloge, puis Quitter. Fermer la fenêtre ne suffit pas, car le launcher ne relit pas les variables d'environnement tant qu'il tourne.
 3. Relance le launcher, puis le jeu, puis SC Panel (`Lancer.bat`).
 
-L'onglet **Télémétrie** indique « en direct » quand tout marche. **`Desactiver-telemetrie.bat`** fait l'inverse : il retire la variable et coupe la lecture. Là aussi, quitte complètement le launcher puis relance-le.
+4. **Depuis Star Citizen 5.0**, le jeu demande un mot de passe. Il est dans les options du jeu (« Telemetry Passphrase », parfois affiché `@pause_OptionsGameTelemetryPassphrase`). Saisis-le dans le panneau : **⚙ → Mot de passe de télémétrie…**. Il est pris en compte tout de suite, sans relancer, et le panneau te dit si le jeu l'accepte. **Si tu le régénères dans le jeu, saisis le nouveau au même endroit.** Il est gardé sur ton PC dans `perso/telemetrie.key`, chiffré pour ton compte Windows, et n'est jamais réaffiché. On peut aussi l'enregistrer depuis le PC avec `Mot-de-passe-telemetrie.bat`.
+
+L'onglet **Télémétrie** indique « en direct » quand tout marche, et « refusée par le jeu » si le mot de passe manque ou est faux. **`Desactiver-telemetrie.bat`** fait l'inverse : il retire la variable et coupe la lecture. Là aussi, quitte complètement le launcher puis relance-le.
 
 ### Ce que fait SC Panel, et ce qu'il ne fait pas
 
-- **Lecture seule.** Le panneau lit l'état que le jeu publie sur `127.0.0.1:2942` : rien ne sort de ton PC, et aucune commande n'est envoyée au jeu par cette voie. Les boutons passent toujours par le clavier, comme avant.
+- **Tout reste sur ton PC.** Le panneau lit l'état que le jeu publie sur `127.0.0.1:2942`.
+- **Boutons « direct » (5.0 et suivants).** Si l'option « Telemetry Trigger Actions » du jeu est sur Oui, le jeu donne la liste des actions qu'il accepte de déclencher sans touche. Les boutons concernés affichent « direct » : plus besoin de leur assigner une touche. Un appui = une action, sans répétition ni enchaînement.
+- **Les autres boutons restent au clavier** : le jeu n'accepte pas tout (MFD, carte, contre-mesures, postcombustion, frein…). Pour tout garder au clavier : **⚙ → Envoi des actions → Clavier**, ou l'option du jeu sur Non.
 - Le jeu ne publie ni l'énergie attribuée à chaque module, ni le pourcentage des boucliers, ni l'état de la coque.
 - La télémétrie dépend du jeu : un patch peut la retirer ou la changer. Elle était par exemple absente d'un build PTU 5.0 de décembre 2026. Le panneau retombe alors simplement sur le `Game.log`.
 
-> **Avertissement.** Cette interface locale n'est pas documentée par Cloud Imperium Games, qui n'a pris aucune position publique sur son usage par des outils tiers. SC Panel se contente de la lire, et ne modifie ni le jeu ni ses fichiers pour cela. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
+> **Avertissement.** Depuis la 5.0, cette interface se règle dans les options du jeu, mais nous n'avons pas trouvé de documentation officielle de Cloud Imperium Games sur son usage par des outils tiers. SC Panel ne modifie ni le jeu ni ses fichiers pour s'en servir. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
 
 Les noms et numéros des champs viennent du jeu lui-même ; SC Panel n'en garde que ce qu'il faut pour lire l'état, et n'embarque aucun fichier tiers. Merci à **SpartanWolf723**, qui a documenté le schéma de cette interface (d'après les travaux de **Mallachi** et de **ShipBit**). **La fonction télémétrie sera retirée si CIG le demande.**
 
@@ -351,7 +355,7 @@ Tout ce qui est propre à ton installation vit dans le dossier `perso`, créé a
   "masquer": ["VR"],
   "pages": [
     { "name": "Mes boutons", "groups": [ { "name": "Raccourcis", "buttons": [
-      { "label": "Portes", "action": "spaceship_general/v_toggle_all_doors" }
+      { "label": "Portes", "action": "seat_general/v_toggle_all_doors" }
     ] } ] }
   ]
 }
