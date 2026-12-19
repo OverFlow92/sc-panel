@@ -117,6 +117,8 @@
   .ck { --ckf: 1; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .ck[hidden] { display: none; }
   .ck .qt-dest { margin: 2px 0 8px; font-size: calc(20px * var(--ckf)); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .ck .p-ct p { margin: 4px 0 8px; font-size: calc(16px * var(--ckf)); line-height: 1.3; } .ck .p-ct .by { display: block; margin: -4px 0 4px; color: #a7b8c8; font-size: calc(13px * var(--ckf)); } .ck h2 i.late { color: var(--amber); }
+  .ck .p-pf { order: 1; } .ck .p-sp { order: 2; }
   .ck .p-qt { order: -3; } .ck .p-qt .ro { margin-top: 8px; } .ck .p-qt h2 i.go { color: var(--green); }
   .ck .pan { position: relative; min-width: 0; padding: 8px 10px 10px; background: rgba(var(--accent-rgb), .04); border: 1px solid rgba(var(--accent-rgb), .3);
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
@@ -165,7 +167,7 @@
   .ck svg.sp polyline.g { stroke: var(--amber); }
   @media (min-width: 760px) {
     .ck { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-    .ck .p-al, .ck .p-sp, .ck .p-qt { grid-column: 1 / -1; } .ck .p-ins { grid-column: span 7; } .ck .p-an { grid-column: span 5; }
+    .ck .p-al, .ck .p-sp, .ck .p-qt, .ck .p-ct, .ck .p-pf { grid-column: 1 / -1; } .ck .p-pf .ro { grid-template-columns: repeat(6, minmax(0, 1fr)); } .ck .p-ins { grid-column: span 7; } .ck .p-an { grid-column: span 5; }
     .ck .p-fu, .ck .p-pw, .ck .p-fl { grid-column: span 4; } .ck .p-pi, .ck .p-ar { grid-column: span 6; }
   }
   /* Grand écran (2e écran de PC) : tout grandit au lieu de laisser les deux tiers vides. */
@@ -1088,6 +1090,35 @@ function setAuto(on) {
 }
 
 // Ligne d'état du téléphone : un tap dessus ouvre le détail.
+// Nom lisible du vaisseau d'après son identifiant (« GLSN_Shiv ») : préfixe du constructeur, puis modèle.
+const CLASS_MAKER = { AEGS: 'Aegis', ANVL: 'Anvil', ARGO: 'Argo', BANU: 'Banu', CNOU: 'Consolidated Outland', CRUS: 'Crusader', DRAK: 'Drake', ESPR: 'Esperia', GAMA: 'Gatac',
+  GLSN: "Grey's", GRIN: 'Greycat', KRIG: 'Kruger', MISC: 'MISC', MRAI: 'Mirai', ORIG: 'Origin', RSI: 'RSI', TMBL: 'Tumbril', VNCL: 'Vanduul', XNAA: 'Aopoa' };
+// Assis dans un vaisseau, la télémétrie dit lequel ; le Game.log peut en rester au précédent.
+function teleShip(s) {
+  const b = teleFresh(s) ? boardState(s) : null;
+  if (!b || !b.onBoard || !b.ship) return;
+  const [maker, ...model] = b.ship.split(' ');
+  s.onBoard = true;
+  // Même modèle dans le Game.log : on garde son nom, plus complet, et son propriétaire.
+  if (model.length && (s.ship || '').toLowerCase().includes(model[0].toLowerCase())) return;
+  s.ship = ((CLASS_MAKER[maker] || maker) + ' ' + model.join(' ')).trim();
+  s.shipOwner = '';
+  s.shipAt = s.now;
+}
+// Lieu, juridiction et armistice donnés par le jeu (5.0+) : ils priment sur le Game.log, qui ne note que les changements.
+function teleLocation(s) {
+  teleShip(s);
+  const d = teleFresh(s), st = d && d.actor && d.actor.state, loc = st && st.location;
+  if (!loc || (d.game && d.game.state !== 3)) return;
+  const name = p => (p && (p.display_name || p.id)) || '';
+  const places = (loc.hierarchy || []).map(name).filter(Boolean);
+  if (!places.length && !loc.jurisdiction) return;
+  s.armistice = !!loc.armistice_zone;
+  s.jurisdiction = name(loc.jurisdiction) || null;
+  s.jurisdictionAt = s.now;
+  if (places.length) s.telePlace = places.join(' › ');
+}
+
 function renderSummary(s) {
   const sum = document.getElementById('summary');
   sum.innerHTML = '';
@@ -1126,6 +1157,7 @@ function shipPages(s) {
   if (lastLayout && before !== after && !cancels.size) render(lastLayout);
 }
 function renderInfo(s) {
+  teleLocation(s);
   shipPages(s);
   bootState = s;
   watchChannel(s);
@@ -1158,8 +1190,9 @@ function renderInfo(s) {
   if (s.channel && s.channel !== 'LIVE') add('chip info', s.channel + (s.gameVersion ? ' ' + s.gameVersion : ''), 'Canal du jeu suivi par le panneau');
   if (s.armistice !== null) add('chip ' + (s.armistice ? 'ok' : 'warn'), s.armistice ? 'Armistice' : 'Hors armistice');
   if (s.monitored !== null) add('chip ' + (s.monitored ? 'info' : 'warn'), s.monitored ? 'Espace surveillé' : 'Hors surveillance');
-  if (s.onBoard && s.ship) field('À bord', `${s.ship} · ${s.shipOwner}`, s.shipAt);
-  if (s.location) field('Lieu', placeName(s.location), s.locationAt, s.location);
+  if (s.onBoard && s.ship) field('À bord', s.ship + (s.shipOwner ? ' · ' + s.shipOwner : ''), s.shipAt);
+  if (s.telePlace) field('Lieu', s.telePlace, s.now);
+  else if (s.location) field('Lieu', placeName(s.location), s.locationAt, s.location);
   if (s.jurisdiction) field('Juridiction', s.jurisdiction, s.jurisdictionAt);
   if (s.notice) {
     const n = add('notice', s.notice);
@@ -2394,6 +2427,31 @@ function buildTele(p, page) {
         + '<div class="chips">' + ck(val(temp.current, 1) + ' °C', 'info') + ck('EXT. ' + val(env.external_temperature, 0) + ' °C', 'info')
         + ck(env.breathable_atmosphere ? 'AIR RESPIRABLE' : 'AIR NON RESPIRABLE', env.breathable_atmosphere ? 'info' : 'crit')
         + (ast.uec_balance ? ck(grp(String(ast.uec_balance)) + ' UEC', 'info') : '') + '</div></section>';
+    }
+    // Contrat suivi dans le mobiGlas (5.0+).
+    const ct = a && a.state && a.state.tracked_contract && a.state.tracked_contract.details;
+    if (ct && ct.title) {
+      const done = ct.objectives_completed || 0, total = ct.objectives_total || 0;
+      const left = ct.ends_at_unix_ms ? (ct.ends_at_unix_ms - s.now) / 1000 : null;
+      const when = left === null ? '' : left <= 0 ? 'échéance passée' : left < 3600 ? 'reste ' + qtTime(left) : 'reste ' + Math.floor(left / 3600) + ' h ' + String(Math.floor(left % 3600 / 60)).padStart(2, '0');
+      html += `<section class="pan p-ct"><h2>CONTRAT${when ? `<i class="${left < 300 ? 'late' : ''}">${when}</i>` : ''}</h2><div class="qt-dest">${esc(ct.title)}</div>`
+        + (ct.giver_name ? `<small class="by">${esc(ct.giver_name)}</small>` : '')
+        + (ct.current_objective && ct.current_objective.text ? `<p>${esc(ct.current_objective.text)}</p>` : '')
+        + (total ? seg('OBJECTIFS', done / total, done + ' / ' + total, -1, -1) : '') + '</section>';
+    }
+    // Contrat suivi dont le détail n'est pas encore arrivé.
+    else if (a && a.state && a.state.tracked_contract) html += '<section class="pan p-ct"><h2>CONTRAT</h2><p>Contrat suivi, détail pas encore reçu : arrête puis reprends son suivi dans le mobiGlas.</p></section>';
+    // Performances : le jeu ne les donne que si « Telemetry Debug Info » est sur Oui dans ses options.
+    const dbg = data.game && data.game.debug;
+    if (dbg && dbg.fps) {
+      const vr = dbg.vram || {}, net = dbg.network || {}, srv = dbg.server || {};
+      const ms = x => x ? val(x, 1) : '—', loss = net.packet_loss_percent || 0;
+      html += `<section class="pan p-pf"><h2>PERFORMANCES</h2><div class="ro">`
+        + read('IMAGES/S', val(dbg.fps, 0), ms(dbg.frame_time_ms) + ' ms', dbg.fps < 30 ? 'warn' : '') + read('PROCESSEUR', ms(dbg.main_thread_ms), 'ms') + read('CARTE GRAPH.', ms(dbg.gpu_ms), 'ms')
+        + read('PING', net.ping_ms === undefined ? '—' : val(net.ping_ms, 0), 'ms' + (loss >= 0.1 ? ' · perte ' + val(loss, 1) + ' %' : ''), net.ping_ms > 150 || loss >= 1 ? 'warn' : '')
+        + read('SERVEUR', srv.fps ? val(srv.fps, 0) : '—', 'images/s', srv.fps && srv.fps < 10 ? 'warn' : '')
+        + read('MÉM. VIDÉO', vr.used_mb ? val(vr.used_mb / 1024, 1) : '—', vr.budget_mb ? 'sur ' + val(vr.budget_mb / 1024, 1) + ' Go' : 'Go', vr.budget_mb && vr.used_mb / vr.budget_mb > 0.95 ? 'warn' : '')
+        + '</div></section>';
     }
     const w = data.weapons;
     if (w && (w.weapons || w.countermeasures)) {

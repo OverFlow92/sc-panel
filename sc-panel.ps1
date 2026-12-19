@@ -346,10 +346,19 @@ if ([ScPanel]::EnableAnsi()) {
 }
 [ScPanel]::HoldLog($false)
 
+# Ctrl+C lu comme une touche : arret propre, sans la question "Terminer le programme de commandes ?" de Windows.
+$ctrlC = $false
+try { [Console]::TreatControlCAsInput = $true; $ctrlC = $true } catch { }
 try {
     $size = [string][Console]::WindowWidth + 'x' + [Console]::WindowHeight
-    while ($true) {
+    $stop = $false
+    while (-not $stop) {
         Start-Sleep -Milliseconds 500
+        while ($ctrlC -and [Console]::KeyAvailable) {
+            $k = [Console]::ReadKey($true)
+            if ($k.Key -eq 'C' -and ($k.Modifiers -band [ConsoleModifiers]::Control)) { $stop = $true }
+        }
+        if ($stop) { break }
         if (-not $ansi) { continue }
         # Fenetre redimensionnee : on redessine l'en-tete et la zone du journal.
         $now = [string][Console]::WindowWidth + 'x' + [Console]::WindowHeight
@@ -361,5 +370,7 @@ try {
     }
 } finally {
     if ($ansi) { [Console]::Write("$E[r") }
+    if ($ctrlC) { try { [Console]::TreatControlCAsInput = $false } catch { } }
     [ScPanel]::ReleaseAll('arret du serveur')
 }
+exit 0

@@ -332,7 +332,7 @@ public static class ScPanel
     static readonly Regex TimeRx = new Regex(@"^<(\d{4}-\d\d-\d\dT[\d:.]+Z)>");
     // Certaines notifications continuent sur la ligne suivante : on ne demande pas le guillemet fermant.
     static readonly Regex NoticeRx = new Regex("Added notification \"([^\"]*)");
-    static readonly Regex ChannelRx = new Regex(@"(rejoint|quitt\S*|joined|left)\s+(?:canal|channel)\s+'(.+?) : (.+)'", RegexOptions.IgnoreCase);
+    static readonly Regex ChannelRx = new Regex(@"(rejoint|quitt\S*|joined|left)\s+(?:the\s+|le\s+)?(?:canal|channel)\s+'(.+?) : (.+)'", RegexOptions.IgnoreCase);
     static readonly Regex LocationRx = new Regex(@"requested inventory for Location\[([^\]]+)\]");
     static readonly Regex JurisdictionRx = new Regex(@"(?:juridiction de|Entered) (.+?)(?: Jurisdiction)?$", RegexOptions.IgnoreCase);
     static readonly Regex TagRx = new Regex("<[^>]+>");
@@ -783,12 +783,22 @@ public static class ScPanel
             else single.Add(new KeyValuePair<string, string>(f.Name, val));
         }
         if (i != end) throw new InvalidDataException("message tronque");
+        // Contrat suivi : le détail n'arrive qu'au changement, ensuite le jeu ne répète que le numéro de révision.
+        if (type == "Contract")
+        {
+            string rev = "0", details = null;
+            foreach (var kv in single) { if (kv.Key == "revision") rev = kv.Value; else if (kv.Key == "details") details = kv.Value; }
+            if (details != null) { ContractRev = rev; ContractDetails = details; }
+            else if (ContractDetails != null && rev == ContractRev) single.Add(new KeyValuePair<string, string>("details", ContractDetails));
+        }
         sb.Append('{');
         bool first = true;
         foreach (var kv in single) { if (!first) sb.Append(','); first = false; sb.Append('"').Append(kv.Key).Append("\":").Append(kv.Value); }
         foreach (var kv in lists) { if (!first) sb.Append(','); first = false; sb.Append('"').Append(kv.Key).Append("\":[").Append(string.Join(",", kv.Value)).Append(']'); }
         sb.Append('}');
     }
+
+    static string ContractRev, ContractDetails;   // dernier détail reçu pendant cette connexion
 
     static void TeleMessage(byte[] b, int start, int len)
     {
@@ -1072,6 +1082,7 @@ public static class ScPanel
             tcp.EndConnect(ar);
             tcp.NoDelay = true;
             TeleLoadPass();
+            ContractRev = ContractDetails = null;
             TeleTcp = tcp;
             var s = tcp.GetStream();
             s.ReadTimeout = 30000;

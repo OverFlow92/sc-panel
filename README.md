@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.8.0 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.8.1 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -161,7 +161,7 @@ L'onglet **Télémétrie** indique « en direct » quand tout marche, et « refu
 - **Tout reste sur ton PC.** Le panneau lit l'état que le jeu publie sur `127.0.0.1:2942`.
 - **Boutons « direct » (5.0 et suivants).** Si l'option « Telemetry Trigger Actions » du jeu est sur Oui, le jeu donne la liste des actions qu'il accepte de déclencher sans touche. Les boutons concernés affichent « direct » : plus besoin de leur assigner une touche. Un appui = une action, sans répétition ni enchaînement.
 - **Les autres boutons restent au clavier** : le jeu n'accepte pas tout (MFD, carte, contre-mesures, postcombustion, frein…). Pour tout garder au clavier : **⚙ → Envoi des actions → Clavier**, ou l'option du jeu sur Non.
-- Depuis la 5.0, le jeu publie aussi les boucliers, la coque, les portes, le mode NAV / SCM, le mode actif (combat, scan, minage, quantique…) et le **voyage quantique** : destination, distance et temps restant s'affichent dans l'onglet Télémétrie et dans le bandeau. Il ne publie toujours pas l'énergie attribuée à chaque module.
+- Depuis la 5.0, le jeu publie aussi les boucliers, la coque, les portes, le mode NAV / SCM, le mode actif (combat, scan, minage, quantique…) et le **voyage quantique** : destination, distance et temps restant s'affichent dans l'onglet Télémétrie et dans le bandeau. Le même onglet montre le **contrat suivi** et les **performances** (images/s, carte graphique, mémoire vidéo, ping, serveur), si « Telemetry Debug Info » est sur Oui dans les options du jeu. Le lieu, la juridiction et l'armistice viennent aussi du jeu. Il ne publie toujours pas l'énergie attribuée à chaque module.
 - La télémétrie dépend du jeu : un patch peut la retirer ou la changer. Elle était par exemple absente d'un build PTU 5.0 de décembre 2026. Le panneau retombe alors simplement sur le `Game.log`.
 
 > **Avertissement.** Depuis la 5.0, cette interface se règle dans les options du jeu, mais nous n'avons pas trouvé de documentation officielle de Cloud Imperium Games sur son usage par des outils tiers. SC Panel ne modifie ni le jeu ni ses fichiers pour s'en servir. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.

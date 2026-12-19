@@ -260,7 +260,7 @@ LOG_PATH = None
 
 TIME_RX = re.compile(r'^<(\d{4}-\d\d-\d\dT[\d:.]+)Z>')
 NOTICE_RX = re.compile(r'Added notification "([^"]*)')
-CHANNEL_RX = re.compile(r"(rejoint|quitt\S*|joined|left)\s+(?:canal|channel)\s+'(.+?) : (.+)'", re.I)
+CHANNEL_RX = re.compile(r"(rejoint|quitt\S*|joined|left)\s+(?:the\s+|le\s+)?(?:canal|channel)\s+'(.+?) : (.+)'", re.I)
 LOCATION_RX = re.compile(r'requested inventory for Location\[([^\]]+)\]')
 JURISDICTION_RX = re.compile(r'(?:juridiction de|Entered) (.+?)(?: Jurisdiction)?$', re.I)
 TAG_RX = re.compile(r'<[^>]+>')
