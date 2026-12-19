@@ -389,6 +389,14 @@ Pour une nouvelle version, augmente le numéro dans `version.txt` avant de lance
 - **Le bandeau montre le mauvais canal (LIVE au lieu du PTU)** : le panneau suit le `Game.log` modifié le plus récemment ; il bascule quelques secondes après le lancement du canal.
 - **Linux : « Impossible d'ouvrir /dev/uinput »** : lance une fois `sh Autoriser-clavier.sh`, puis reconnecte-toi.
 
+## Tes données et contact
+
+- **Ce que SC Panel lit** : le `Game.log`, tes réglages de touches, les raccourcis par défaut du jeu et, si tu l'actives, la télémétrie locale (état du vaisseau et du personnage, lieu, contrat suivi, solde UEC, performances).
+- **À quoi ça sert** : afficher ces informations sur ton panneau et choisir les bonnes touches. Rien d'autre.
+- **Où ça va** : de ton PC à tes propres appareils, sur ton réseau local. SC Panel n'envoie rien à son auteur ni à un site internet, sans compte ni statistiques. L'adresse `https://` chiffre l'échange avec la tablette.
+- **Ce qui est gardé** : tes réglages, ton jeton et ton mot de passe de télémétrie (chiffré), dans le dossier `perso` du PC. Le navigateur de chaque appareil garde aussi le jeton et tes préférences d'affichage. Pour tout effacer : supprime le dossier `perso` et les données du site dans le navigateur.
+- **Une question, un problème ?** Ouvre une [issue sur GitHub](https://github.com/OverFlow92/sc-panel/issues). Elle est publique : n'y mets jamais ton jeton, ton mot de passe, ni une capture où on les voit.
+
 ## Licence et contributions
 
 Les polices **Rajdhani** (Indian Type Foundry) et **Exo 2** (The Exo 2 Project Authors, grands titres) sont fournies dans `fonts/` sous licence SIL Open Font License 1.1 (`fonts/OFL-Rajdhani.txt`, `fonts/OFL-Exo2.txt`) : le panneau ne charge rien depuis internet.
@@ -403,6 +411,8 @@ Les contributions sont bienvenues : chaque modification est relue par l'auteur a
 
 ## Soutenir le projet
 
-SC Panel est gratuit pour jouer. Si tu veux soutenir son développement : [Tipeee](https://fr.tipeee.com/overflow92) · [Twitch](https://www.twitch.tv/overflow92_tv) · [YouTube](https://www.youtube.com/@OverFlow92_TV)
+SC Panel est gratuit, avec toutes ses fonctions, pour tout le monde. Si tu veux soutenir son développement : [Tipeee](https://fr.tipeee.com/overflow92) · [Twitch](https://www.twitch.tv/overflow92_tv) · [YouTube](https://www.youtube.com/@OverFlow92_TV)
+
+Les dons sont volontaires et vont à **OverFlow92**, l'auteur du projet. Ils ne donnent aucun avantage dans SC Panel. Roberts Space Industries et Cloud Imperium Games ne les collectent pas et ne les approuvent pas.
 
 *SC Panel est un projet de fan, non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Cloud Imperium Games ou Roberts Space Industries. Star Citizen®, Roberts Space Industries® et Cloud Imperium® sont des marques de Cloud Imperium Rights LLC.*
