@@ -642,11 +642,23 @@ public static class ScPanel
     const string TeleMethod = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream";
 
     // Schéma des messages (sc_telemetry_v1.proto) : "numéro nom genre [type]" ; genres : m message, s texte,
-    // b booléen, e énumération (nombre), u entier, i entier signé 32 bits, f flottant ; préfixe r = répété.
+    // b booléen, e énumération (nombre), u entier, i entier signé 32 bits, l entier 64 bits, f flottant, d double ; préfixe r = répété.
     static readonly Dictionary<string, string> TeleSchema = new Dictionary<string, string> {
-        { "Resp", "3 vehicle m Vehicle;4 weapons m Weapons;6 actor m Actor" },
+        { "Resp", "3 vehicle m Vehicle;4 weapons m Weapons;6 actor m Actor;9 game m Game" },
         { "Vehicle", "2 state m VState" },
-        { "VState", "1 name s;2 class_name s;3 manufacturer s;4 type e;5 lights_enabled b;6 doors m Doors;7 annunciators m Ann;8 flight m Flight;9 power m Power;10 shields m Shields;11 health f;12 master_mode m Master" },
+        { "VState", "1 name s;2 class_name s;3 manufacturer s;4 type e;5 lights_enabled b;6 doors m Doors;7 annunciators m Ann;8 flight m Flight;9 power m Power;10 shields m Shields;11 health f;12 master_mode m Master;13 quantum_travel m QTravel" },
+        // Ajouts de la 5.0
+        { "QTravel", "1 state e;2 spool_ratio f;3 calibration_ratio f;4 destination m Place;5 eta_seconds f;6 remaining_distance_m d" },
+        { "Place", "1 id s;2 display_name s" },
+        { "Location", "1 hierarchy rm Place;2 jurisdiction m Place;3 armistice_zone b" },
+        { "Contract", "1 revision u;2 details m CDetails" },
+        { "CDetails", "2 title s;3 giver_name s;4 current_objective m Objective;5 objectives_completed u;6 objectives_total u;7 ends_at_unix_ms l" },
+        { "Objective", "1 text s" },
+        { "Game", "1 state e;2 menu_open b;3 game_mode s;5 debug m GDebug" },
+        { "GDebug", "1 fps f;2 frame_time_ms f;3 main_thread_ms f;4 render_thread_ms f;5 gpu_ms f;6 vram m Vram;7 network m Net;8 server m Srv" },
+        { "Vram", "1 used_mb u;2 budget_mb u" },
+        { "Net", "1 ping_ms f;2 packet_loss_percent f;3 bits_per_second_in u;4 bits_per_second_out u" },
+        { "Srv", "1 fps f;2 min_frame_time_ms f;3 max_frame_time_ms f;4 hitch_count u" },
         { "Doors", "1 open_state e;2 lock_state e" },
         { "Ann", "1 pwr e;2 wpn e;3 thr e;4 shld e;5 cool e;6 qdrv e;7 radr e;8 prox e;9 hit e;10 misl e" },
         { "Flight", "1 state m FState;2 settings m FSet;3 instruments m Instr" },
@@ -667,7 +679,7 @@ public static class ScPanel
         { "Event", "1 type e" },
         { "Actor", "1 vitals m Vitals;2 state m AState;3 environment m Env" },
         { "Vitals", "1 health m Gauge;2 oxygen m Gauge;3 hunger m Gauge;4 thirst m Gauge;5 body_temperature m Gauge;7 heart_rate f;8 gravity f;9 pressure f;10 intoxication_level i" },
-        { "AState", "1 locomotion e;2 crew_role e;3 seat_name s;4 uec_balance u" },
+        { "AState", "1 locomotion e;2 crew_role e;3 seat_name s;4 uec_balance u;5 operator_mode e;6 location m Location;7 tracked_contract m Contract;8 crime_stat u" },
         { "Env", "1 external_temperature f;2 ambient_radiation_rate f;3 breathable_atmosphere b" },
     };
 
@@ -728,14 +740,22 @@ public static class ScPanel
             if (wire == 0)
             {
                 ulong v = TeleVarint(b, ref i);
-                if (f != null) val = f.Kind == "b" ? (v != 0 ? "true" : "false") : f.Kind == "i" ? ((int)(long)v).ToString() : v.ToString();
+                if (f != null) val = f.Kind == "b" ? (v != 0 ? "true" : "false") : f.Kind == "i" ? ((int)(long)v).ToString() : f.Kind == "l" ? ((long)v).ToString() : v.ToString();
             }
             else if (wire == 5)
             {
                 if (f != null) val = TeleNum(BitConverter.ToSingle(b, i));
                 i += 4;
             }
-            else if (wire == 1) i += 8;
+            else if (wire == 1)
+            {
+                if (f != null && f.Kind == "d")
+                {
+                    double d = BitConverter.ToDouble(b, i);
+                    val = double.IsNaN(d) || double.IsInfinity(d) ? "null" : d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                }
+                i += 8;
+            }
             else if (wire == 2)
             {
                 int n = (int)TeleVarint(b, ref i);

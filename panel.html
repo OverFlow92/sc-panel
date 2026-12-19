@@ -116,6 +116,8 @@
   /* Cockpit MFD : affichage de la télémétrie façon écrans de vaisseau, couleur d'accent du joueur. */
   .ck { --ckf: 1; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .ck[hidden] { display: none; }
+  .ck .qt-dest { margin: 2px 0 8px; font-size: calc(20px * var(--ckf)); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .ck .p-qt { order: -3; } .ck .p-qt .ro { margin-top: 8px; } .ck .p-qt h2 i.go { color: var(--green); }
   .ck .pan { position: relative; min-width: 0; padding: 8px 10px 10px; background: rgba(var(--accent-rgb), .04); border: 1px solid rgba(var(--accent-rgb), .3);
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
   .ck h2 { display: flex; gap: 8px; margin: 0 0 6px; padding-bottom: 3px; font: 600 calc(13px * var(--ckf)) "Exo 2", "Rajdhani", "Segoe UI", sans-serif; letter-spacing: .2em;
@@ -163,7 +165,7 @@
   .ck svg.sp polyline.g { stroke: var(--amber); }
   @media (min-width: 760px) {
     .ck { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-    .ck .p-al, .ck .p-sp { grid-column: 1 / -1; } .ck .p-ins { grid-column: span 7; } .ck .p-an { grid-column: span 5; }
+    .ck .p-al, .ck .p-sp, .ck .p-qt { grid-column: 1 / -1; } .ck .p-ins { grid-column: span 7; } .ck .p-an { grid-column: span 5; }
     .ck .p-fu, .ck .p-pw, .ck .p-fl { grid-column: span 4; } .ck .p-pi, .ck .p-ar { grid-column: span 6; }
   }
   /* Grand écran (2e écran de PC) : tout grandit au lieu de laisser les deux tiers vides. */
@@ -1051,6 +1053,7 @@ applyTheme();
 // pour ne jamais écraser un onglet choisi à la main entre-temps.
 let lastOnBoard;
 let autoTabs = store.get('sc-auto') !== 'off';
+let lastOpMode = null;
 
 // À bord ou non : la télémétrie du jeu (assis dans un vaisseau) prime, plus rapide et plus sûre ;
 // sans elle, l'état lu dans le Game.log sert de secours.
@@ -1066,6 +1069,13 @@ function autoSwitch(s) {
   const prev = lastOnBoard;
   const b = boardState(s);
   lastOnBoard = b.onBoard;
+  // Passage en mode minage ou recyclage (5.0+) : l'onglet suit, au moment du changement seulement.
+  const mode = opMode(teleFresh(s)), before = lastOpMode;
+  lastOpMode = mode;
+  if (autoTabs && before && mode && mode !== before && prev === b.onBoard) {
+    const tab = { 7: 'Minage', 11: 'Recyclage' }[mode];
+    if (tab && showPage(tab)) { toast('Mode ' + OP_MODES[mode].toLowerCase() + ' : onglet ' + tab, 'info'); return; }
+  }
   if (!autoTabs || prev === undefined || b.onBoard === null || b.onBoard === prev) return;
   const target = b.onBoard ? autoRules.onBoard : autoRules.offBoard;
   if (target && showPage(target)) toast(b.onBoard ? `À bord du ${b.ship} : onglet ${target}` : `Descendu du vaisseau : onglet ${target}`, 'info');
@@ -2008,9 +2018,20 @@ const IFCS_ON = k => d => d.flight && d.flight.settings && d.flight.settings[k] 
 // Réglage d'armement : le bloc armes n'arrive que dans certains messages (gardé 15 s par teleFresh).
 const WPN_SET = k => (d, all) => all && all.weapons && all.weapons.settings ? !!all.weapons.settings[k] : null;
 // Moteur quantique en ligne : le voyant QDRV s'allume (normal ou alerte), éteint sinon.
-const QT_ON = ship => { const q = (ship.annunciators || {}).qdrv; return q === 1 || q >= 3; };
+// En 5.0, le mode NAV du jeu fait foi : QDRV peut rester éteint en NAV (posé, par exemple).
+const QT_ON = ship => { if (ship.master_mode && ship.master_mode.mode) return ship.master_mode.mode === 1; const q = (ship.annunciators || {}).qdrv; return q === 1 || q >= 3; };
+// Mode actif du pilote (5.0+) : null si le jeu ne le donne pas.
+const OP_MODES = ['', 'INACTIF', 'VOL', 'COMBAT', 'TOURELLE', 'MISSILE', 'SCAN', 'MINAGE', 'QUANTIQUE', 'RAVITAILLEMENT', '', 'RECYCLAGE'];
+const opMode = data => { const st = data && data.actor && data.actor.state; return (st && st.operator_mode) || null; };
+const MODE_IS = (...modes) => (d, all) => { const m = opMode(all); return m === null ? null : modes.includes(m); };
+// Voyage quantique (5.0+) : état 1 coupé, 2 au repos, 3 alignement, 4 voyage, 5 refroidissement.
+const QT_STATES = ['', 'COUPÉ', 'PRÊT', 'ALIGNEMENT', 'EN VOYAGE', 'REFROIDISSEMENT'];
+const qtDist = m => m === undefined || m === null || !isFinite(m) ? '—' : m >= 1e9 ? (m / 1e9).toFixed(2) + ' Gm' : m >= 1e6 ? (m / 1e6).toFixed(1) + ' Mm' : m >= 1e3 ? Math.round(m / 1e3) + ' km' : Math.round(m) + ' m';
+const qtTime = t => { if (t === undefined || t === null || !isFinite(t) || t < 0 || t > 360000) return '—'; const n = Math.round(t); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 const TELE_LINKS = {
-  'spaceship_movement/v_master_mode_cycle_long': d => d.annunciators ? QT_ON(d) : null,
+  'seat_general/v_toggle_scan_mode': MODE_IS(6),
+  'seat_general/v_cycle_industrial_mode': MODE_IS(7, 9, 11),
+  'spaceship_movement/v_master_mode_cycle_long': d => d.annunciators || d.master_mode ? QT_ON(d) : null,
   // Le jeu n'envoie plus le bloc « power » quand tout est coupé : absent veut dire éteint.
   'spaceship_power/v_power_toggle': d => !!(d.power || {}).powerplants,
   'spaceship_power/v_power_toggle_thrusters': d => !!(d.power || {}).engines,
@@ -2210,6 +2231,7 @@ const TELE_ENUMS = {
   cm: ['?', 'leurres', 'brouilleurs'],
   event: ['?', 'apparition', 'mort', 'monte à bord', 'quitte le siège', 'réapparition', 'à terre'],
   master: ['?', 'navigation', 'SCM', 'furtif'],
+  game: ['?', 'menu principal', 'chargement', 'en jeu'],
 };
 
 function teleText(path, v) {
@@ -2221,6 +2243,8 @@ function teleText(path, v) {
     if (key === 'type' && parent === 'state') return TELE_ENUMS.type[v] || v;
     if (key === 'locomotion') return TELE_ENUMS.locomotion[v] || v;
     if (key === 'crew_role') return TELE_ENUMS.crew_role[v] || v;
+    if (key === 'operator_mode') return (OP_MODES[v] || String(v)).toLowerCase();
+    if (parent === 'quantum_travel' && key === 'state') return (QT_STATES[v] || String(v)).toLowerCase();
     if (key === 'mode') return TELE_ENUMS.master[v] || v;
     if (key === 'type' && /countermeasures/.test(path.join('.'))) return TELE_ENUMS.cm[v] || v;
     if (Math.abs(v) > 1e30) return '∞';
@@ -2324,21 +2348,29 @@ function buildTele(p, page) {
       if (hist.length > 240) hist.shift();
       const vsi = ins.vertical_speed_indicator;
       const gCls = g.max && g.current / g.max > 0.8 ? 'crit' : g.max && g.current / g.max > 0.6 ? 'warn' : '';
-      html += `<section class="pan p-ins"><h2>${esc((ship.class_name || 'VAISSEAU').replace(/_/g, ' ').toUpperCase())}<i>INSTRUMENTS</i></h2><div class="instr">${compassSvg(ins.heading)}<div class="ro">`
+      html += `<section class="pan p-ins"><h2>${esc((ship.class_name || 'VAISSEAU').replace(/_/g, ' ').toUpperCase())}<i>${OP_MODES[opMode(data)] ? 'MODE ' + OP_MODES[opMode(data)] : 'INSTRUMENTS'}</i></h2><div class="instr">${compassSvg(ins.heading)}<div class="ro">`
         + read('VITESSE', val(ins.speed, 0), 'm/s', 'big') + read('ALT. RADAR', val(ins.radar_altitude, 0), 'm') + read('ALTITUDE', grp(val(ins.altitude, 0)), 'm')
         + read('V. VERT.', (vsi > 0.05 ? '▲' : vsi < -0.05 ? '▼' : '') + val(vsi === undefined ? vsi : Math.abs(vsi), 1), 'm/s')
         + read('G', val(g.current, 1), 'max ' + val(g.max, 1), gCls) + read('CAP', val(ins.heading, 0) + '°', '') + '</div></div></section>';
+      // Cadre quantique : seulement quand le moteur est allumé et que le jeu donne son état (5.0+).
+      const qt = ship.quantum_travel;
+      if (qt && qt.state >= 2) {
+        const fly = qt.state === 4, dest = qt.destination && (qt.destination.display_name || qt.destination.id);
+        html += `<section class="pan p-qt"><h2>QUANTIQUE<i class="${fly ? 'go' : ''}">${QT_STATES[qt.state] || ''}</i></h2><div class="qt-dest">${esc(dest || 'Aucune destination')}</div>`
+          + (fly ? '' : seg('CHARGE', qt.spool_ratio || 0, Math.round((qt.spool_ratio || 0) * 100) + ' %', -1, -1) + seg('CALIB.', qt.calibration_ratio || 0, Math.round((qt.calibration_ratio || 0) * 100) + ' %', -1, -1))
+          + '<div class="ro">' + read('DISTANCE', qtDist(qt.remaining_distance_m)) + read('ARRIVÉE DANS', qtTime(qt.eta_seconds), '', fly ? 'big' : '') + '</div></section>';
+      }
       html += `<section class="pan p-an"><h2>ALERTES<i>ANNONCIATEURS</i></h2><div class="lamps">`
         + ANN_ORDER.map(([k, t]) => `<div class="lamp ${ANN_CK[ann[k] || 0]}" title="${ANN_NAME[k]}">${t}<small>${ANN_WORD[ann[k] || 0]}</small></div>`).join('') + '</div></section>';
       html += `<section class="pan p-fu"><h2>CARBURANT · ÉNERGIE</h2>`
         + seg('H2', ins.hydrogen_fuel, Math.round((ins.hydrogen_fuel || 0) * 100) + ' %', 0.3, 0.15)
         + seg('QT', ins.quantum_fuel, Math.round((ins.quantum_fuel || 0) * 100) + ' %', 0.3, 0.15)
         + seg('BOOST', boost.reserves === undefined ? 0 : boost.reserves, Math.round((boost.reserves || 0) * 100) + ' %' + (boost.engaged ? ' ▲' : ''), 0.3, 0.1)
-        + (ship.shields ? seg('BOUCLIERS', ship.shields.level || 0, Math.round((ship.shields.level || 0) * 100) + ' %', 0.4, 0.2) : '')
+        + (ship.shields && QT_ON(ship) && !pw.shield_generators ? '<div class="seg off"><span>BOUCLIERS</span><div class="t"></div><b>NAV</b></div>' : ship.shields ? seg('BOUCLIERS', ship.shields.level || 0, Math.round((ship.shields.level || 0) * 100) + ' %', 0.4, 0.2) : '')
         + (ship.health !== undefined ? seg('COQUE', ship.health, Math.round(ship.health * 100) + ' %', 0.5, 0.25) : '') + '</section>';
       // Gravité et capteurs absents n'ont rien d'anormal (le vaisseau peut ne pas en avoir).
       html += `<section class="pan p-pw"><h2>SYSTÈMES</h2><div class="chips">`
-        + CK_POWER.map(([k, t]) => ck(t, pw[k] ? 'ok' : k === 'sensors' ? 'off' : 'crit')).join('') + '</div></section>';
+        + CK_POWER.map(([k, t]) => ck(t, pw[k] ? 'ok' : k === 'sensors' || (QT_ON(ship) && /^shield_/.test(k)) ? 'off' : 'crit')).join('') + '</div></section>';
       const dep = v => v === 3 ? 'info' : v === 2 || v === 4 ? 'warn blink' : 'off';
       const vol = [];
       if (st.gear !== undefined) vol.push(ck('TRAIN ' + (TELE_ENUMS.deploy[st.gear] || '').toUpperCase(), dep(st.gear)));
@@ -2377,7 +2409,7 @@ function buildTele(p, page) {
   }
 
   const prev = new Map();
-  const TITLES = { vehicle: 'Vaisseau', weapons: 'Armes', actor: 'Joueur', events: 'Événements' };
+  const TITLES = { game: 'Jeu', vehicle: 'Vaisseau', weapons: 'Armes', actor: 'Joueur', events: 'Événements' };
   function drawRaw(data, s) {
     const all = Object.assign({}, data, { events: (s.tele.events || []).map(e => Object.assign({}, e, { type: TELE_ENUMS.event[e.type] || e.type, at: new Date(e.at).toLocaleTimeString('fr-FR') })) });
     cols.innerHTML = '';
@@ -2518,7 +2550,7 @@ function buildVoyants(p, page) {
       board.append(instruments(ins, boost));
       board.append(panel('ALERTES', ANN.map(([k, t]) => lamp(t, ANN_STATE[ann[k] || 0]))));
       // Gravité et capteurs absents n'ont rien d'anormal (le vaisseau peut ne pas en avoir) : voyant éteint, pas rouge.
-      board.append(panel('SYSTÈMES', POWER.map(([k, t]) => lamp(t, pw[k] ? 'on' : k === 'powerplants' || (pw.powerplants && !['gravity_generators', 'sensors'].includes(k)) ? 'crit' : 'off'))));
+      board.append(panel('SYSTÈMES', POWER.map(([k, t]) => lamp(t, pw[k] ? 'on' : k === 'powerplants' || (pw.powerplants && !['gravity_generators', 'sensors'].includes(k) && !(QT_ON(ship) && /^shield_/.test(k))) ? 'crit' : 'off'))));
       const vol = [deploy('TRAIN', st.gear), deploy('VTOL', st.vtol), deploy('WING FOLD', st.transformation),
         lamp('POSÉ', st.is_landed ? 'on' : 'off')];
       for (const [k, t] of IFCS) if (set[k]) vol.push(k === 'ifcs_coupled' && !set[k].active ? lamp('DÉCOUPLÉ', 'warn') : lamp(t, set[k].active ? 'on' : set[k].enabled ? 'warn' : 'off'));
@@ -2530,7 +2562,8 @@ function buildVoyants(p, page) {
       if (ins.quantum_fuel !== undefined) vol.push(level('QUANTIQUE', ins.quantum_fuel, 0.3, 0.15));
       board.append(panel('VOL', vol.filter(Boolean)));
       const def = [];
-      if (ship.shields) def.push(level('BOUCLIERS', ship.shields.level || 0, 0.4, 0.2));
+      // En NAV, le jeu coupe les boucliers : rien d'anormal.
+      if (ship.shields) def.push(QT_ON(ship) && !pw.shield_generators ? lamp('BOUCLIERS', 'off', 'coupés en NAV') : level('BOUCLIERS', ship.shields.level || 0, 0.4, 0.2));
       if (ship.health !== undefined) def.push(level('COQUE', ship.health, 0.5, 0.25));
       if (ship.master_mode) def.push(lamp((TELE_ENUMS.master[ship.master_mode.mode] || 'MODE').toUpperCase(), ship.master_mode.spooled ? 'on' : 'warn'));
       if (def.length) board.append(panel('DÉFENSE (5.0)', def));
@@ -2584,7 +2617,13 @@ function showAlarms(s) {
   const pc = f => Math.round((f || 0) * 100) + ' %';
   const ship = data.vehicle && data.vehicle.state;
   const ins = ship && ship.flight && ship.flight.instruments;
-  if (ins) {
+  const trip = ship && ship.quantum_travel;
+  if (trip && (trip.state === 3 || trip.state === 4)) {
+    add(QT_STATES[trip.state], (trip.destination && trip.destination.display_name) || '');
+    if (trip.remaining_distance_m) add('DIST', qtDist(trip.remaining_distance_m));
+    if (trip.eta_seconds) add('ARRIVÉE', qtTime(trip.eta_seconds));
+    if (trip.state === 3) add('CALIB.', pc(trip.calibration_ratio));
+  } else if (ins) {
     add('VIT', isFinite(ins.speed) ? Math.round(ins.speed) + ' m/s' : '—');
     if (ins.hydrogen_fuel !== undefined) add('H2', pc(ins.hydrogen_fuel), ins.hydrogen_fuel <= 0.3);
     if (ins.quantum_fuel !== undefined) add('QT', pc(ins.quantum_fuel), ins.quantum_fuel <= 0.3);
