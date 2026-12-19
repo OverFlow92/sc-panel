@@ -2,24 +2,26 @@
 
 # SC Panel : un panneau tactile maison pour Star Citizen
 
-Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envoie une touche au PC, comme si tu l'avais tapée au clavier.
+Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envoie une touche au PC, comme si tu l'avais tapée au clavier, ou demande directement l'action au jeu (Star Citizen 5.0 et suivants).
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.8.2 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.8.3 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
-  <img src="docs/images/tablette-minage-rsi.jpg" alt="Onglet Minage avec le curseur molette" width="49%">
+  <img src="docs/images/tablette-quantique-crusader.jpg" alt="Onglet Télémétrie pendant un voyage quantique" width="49%">
 </p>
 <p align="center">
-  <img src="docs/images/mobile-recyclage-greys.jpg" alt="Onglet Recyclage sur téléphone" width="24%">
-  <img src="docs/images/mobile-outils-origin.jpg" alt="Onglet Outils sur téléphone" width="24%">
-  <img src="docs/images/tablette-mfd-anvil.jpg" alt="Onglet MFD en style MFD" width="49%">
+  <img src="docs/images/mobile-contrat-origin.jpg" alt="Contrat suivi et performances sur téléphone" width="24%">
+  <img src="docs/images/mobile-emotes-greys.jpg" alt="Onglet Emotes sur téléphone" width="24%">
+  <img src="docs/images/tablette-modes-rsi.jpg" alt="Onglet Modes sur tablette" width="49%">
 </p>
 
 En bref :
 
+- **Plus d'une centaine de boutons sans touche à assigner** : avec la 5.0, train, portes, modes, saut quantique, assistances de vol, emotes… passent directement par le jeu (voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)).
+- **L'état réel du vaisseau** : voyants calés sur le jeu, cockpit, voyage quantique, contrat suivi et performances.
 - **Tes touches, pas les nôtres** : le panneau lit les raccourcis officiels du jeu et tes réglages perso. Chaque bouton envoie exactement la touche, le clic ou la molette que tu as dans le jeu.
 - **Touches manquantes ajoutées sans rien casser** : une action sans touche reçoit une combinaison Alt ou Alt Gr libre ; tes touches existantes ne sont jamais modifiées (voir « Écrire les raccourcis dans le jeu »).
 - **LIVE et PTU** : en version 5 et plus, le jeu ignore `actionmaps.xml` au démarrage ; le panneau passe alors par un profil chargé en jeu (`pp_rebindkeys`), sans redémarrer.
@@ -258,6 +260,16 @@ Seules les actions sans touche utilisable sont modifiées ; manette et joystick 
 Une action sans touche dans le jeu reçoit une combinaison libre (AltGr ou Alt gauche + F1…F12, etc.), marquée « ! » : assigne-la une fois dans les options du jeu. L'autodestruction, l'éjection, la sortie d'urgence et le délestage demandent toujours deux appuis.
 
 Le catalogue montre tout ce que le jeu permet d'assigner, mais certaines actions sont des restes d'anciennes versions ou ne marchent que dans un contexte précis (tourelle, mode minage…). Seul un essai en jeu le confirme.
+
+## Onglet Modes
+
+Il regroupe des commandes envoyées **directement au jeu**, sans touche à assigner, avec un voyant calé sur l'état réel quand le jeu le donne :
+
+- **Mode actif** : vol, combat, scan, quantique, minage, recyclage, ravitaillement ;
+- **Navigation** : SCM, NAV, engager le saut, amarrage, verrouiller les portes ;
+- **Assistances de vol** : G-safe, ESP, limiteur, proximité, compensations de gravité et de vent, stabilité, croisière.
+
+L'onglet apparaît quand le jeu accepte les actions directes (Star Citizen 5.0 et suivants, « Telemetry Trigger Actions » sur Oui, voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)). Dans `layout.json`, `"direct": true` sur une page lui donne ce comportement.
 
 ## Onglet MFD
 

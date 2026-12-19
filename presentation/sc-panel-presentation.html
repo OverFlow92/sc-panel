@@ -153,6 +153,26 @@
   @media (max-width: 460px) {
     .mock-body { grid-template-columns: 1fr; }
   }
+  /* Galerie : vraies captures du panneau, tablette en paysage et téléphone en portrait */
+  .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .shot { margin: 0; display: grid; gap: 8px; min-width: 0; }
+  .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .shot figcaption { font-size: 14px; color: var(--muted); }
+  .shot figcaption b { color: var(--fg, #e6edf3); font-weight: 600; }
+  .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+  .phones .shot img { max-width: 320px; margin: 0 auto; border-radius: 18px; }
+  .boot { margin-top: 16px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .sw { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .sw i { width: 34px; height: 34px; border-radius: 8px; flex: none; box-shadow: 0 0 14px var(--c); background: var(--c); }
+  .sw b { display: block; font-size: 15px; }
+  .sw span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  @media (max-width: 820px) {
+    .shots, .styles { grid-template-columns: 1fr; }
+    .phones { grid-template-columns: 1fr; }
+    .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   @media (prefers-reduced-motion: reduce) { .key.hit::after { animation: none; display: none; } }
 </style>
 
@@ -161,11 +181,12 @@
     <div>
       <div class="eyebrow">Star Citizen · panneau tactile maison</div>
       <h1 class="brand">SC <span>PANEL</span></h1>
-      <p class="lead">Ta tablette ou ton téléphone devient un tableau de bord de cockpit : tu touches un bouton, le PC envoie la touche au jeu.</p>
-      <p class="sub">Sur le même réseau que le PC, sans rien installer : pas d'application, juste un navigateur et un double-clic sur <code>Lancer.bat</code> sous Windows, ou <code>sh Lancer.sh</code> sous Linux.</p>
+      <p class="lead">Ta tablette ou ton téléphone devient un tableau de bord de cockpit : tu touches un bouton, le jeu obéit, et l'écran te montre l'état réel de ton vaisseau.</p>
+      <p class="sub">Sur le même réseau que le PC, sans rien installer : pas de magasin d'applications, juste un navigateur et un double-clic sur <code>Lancer.bat</code> sous Windows, ou <code>sh Lancer.sh</code> sous Linux.</p>
       <div class="tags">
-        <span class="tag">version <b>1.3.0</b></span>
+        <span class="tag">version <b>1.8.3</b></span>
         <span class="tag">Windows <b>·</b> Linux</span>
+        <span class="tag">Star Citizen <b>5.0</b></span>
         <span class="tag">LIVE <b>·</b> PTU</span>
         <span class="tag">par <b>OverFlow92</b></span>
       </div>
@@ -205,12 +226,44 @@
   <section>
     <div class="wrap">
       <div class="figures">
-        <div class="fig"><b>13</b><span>onglets</span></div>
-        <div class="fig"><b>246</b><span>boutons prêts à l'emploi</span></div>
-        <div class="fig"><b>1 104</b><span>actions du jeu reconnues</span></div>
-        <div class="fig"><b>40</b><span>emotes classées</span></div>
-        <div class="fig"><b>8</b><span>palettes de fabricants</span></div>
+        <div class="fig"><b>17</b><span>onglets</span></div>
+        <div class="fig"><b>286</b><span>boutons prêts à l'emploi</span></div>
+        <div class="fig"><b>102</b><span>boutons sans touche à assigner</span></div>
+        <div class="fig"><b>1 096</b><span>actions du jeu reconnues</span></div>
+        <div class="fig"><b>9</b><span>palettes de couleurs</span></div>
       </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">En images</div>
+        <h2>Le même panneau, de la tablette au téléphone</h2>
+        <p class="lead">Captures réelles du panneau 1.8.3, avec des données d'exemple. Il s'adapte tout seul à l'écran : colonnes en paysage, blocs empilés en portrait.</p>
+      </div>
+      <div class="shots">
+        <figure class="shot"><img src="../docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette, couleur Drake" loading="lazy"><figcaption><b>Vol, tablette</b> · couleur Drake. Les boutons allumés suivent l'état réel du vaisseau.</figcaption></figure>
+        <figure class="shot"><img src="../docs/images/tablette-modes-rsi.jpg" alt="Onglet Modes sur tablette, couleur RSI" loading="lazy"><figcaption><b>Modes, tablette</b> · couleur RSI. Mode actif, NAV et SCM, saut et assistances de vol, sans touche à assigner.</figcaption></figure>
+        <figure class="shot"><img src="../docs/images/tablette-quantique-crusader.jpg" alt="Onglet Télémétrie pendant un voyage quantique" loading="lazy"><figcaption><b>Télémétrie, tablette</b> · couleur Crusader. Voyage quantique en direct : destination, distance, arrivée.</figcaption></figure>
+        <figure class="shot"><img src="../docs/images/boot.jpg" alt="Écran de démarrage du panneau" loading="lazy"><figcaption><b>Démarrage</b> · logo en hologramme et contrôles réels : canal, version, raccourcis.</figcaption></figure>
+      </div>
+      <div class="phones">
+        <figure class="shot"><img src="../docs/images/mobile-contrat-origin.jpg" alt="Contrat suivi et performances sur téléphone, couleur Origin" loading="lazy"><figcaption><b>Contrat suivi, téléphone</b> · couleur Origin. Objectif en cours, temps restant et performances.</figcaption></figure>
+        <figure class="shot"><img src="../docs/images/mobile-emotes-greys.jpg" alt="Onglet Emotes sur téléphone, couleur Grey's" loading="lazy"><figcaption><b>Emotes, téléphone</b> · couleur Grey's Market. Une icône, un appui.</figcaption></figure>
+        <figure class="shot"><img src="../docs/images/tablette-mfd-anvil.jpg" alt="Onglet MFD en style MFD, couleur Anvil" loading="lazy"><figcaption><b>Style MFD</b> · couleur Anvil : coins lumineux, texte machine, lignes de balayage, pavé 3×3 pour les écrans du cockpit.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head">
+        <div class="eyebrow">Thèmes</div>
+        <h2>Neuf couleurs, choisies par le vaisseau</h2>
+        <p class="lead">En mode Auto, le panneau prend la couleur du fabricant du vaisseau où tu montes. Tu peux aussi en imposer une dans ⚙, et passer du style Standard au style MFD.</p>
+      </div>
+      <div class="swatches" id="swatches"></div>
     </div>
   </section>
 
@@ -222,8 +275,8 @@
       </div>
       <div class="steps">
         <div class="step mfd"><span class="n">ÉTAPE 1</span><h3>Lancer le serveur</h3><p>Sur le PC de jeu : double-clic sur <code>Lancer.bat</code> (Windows) ou <code>sh Lancer.sh</code> (Linux). Une console affiche l'adresse à ouvrir et le journal des touches envoyées.</p></div>
-        <div class="step mfd"><span class="n">ÉTAPE 2</span><h3>Ouvrir l'adresse</h3><p>Sur la tablette ou le téléphone, ouvre l'adresse affichée (même Wi-Fi). Ajoute-la à l'écran d'accueil : elle se lance en plein écran comme une application.</p></div>
-        <div class="step mfd"><span class="n">ÉTAPE 3</span><h3>Jouer</h3><p>Chaque bouton envoie sa touche au jeu. En montant à bord, le panneau passe tout seul sur l'onglet Vol et prend la couleur du fabricant du vaisseau.</p></div>
+        <div class="step mfd"><span class="n">ÉTAPE 2</span><h3>Ouvrir l'adresse</h3><p>Sur la tablette ou le téléphone, ouvre l'adresse affichée (même Wi-Fi). Sur Windows, ⚙ → « Installer l'appli » t'explique comment en faire une vraie application plein écran.</p></div>
+        <div class="step mfd"><span class="n">ÉTAPE 3</span><h3>Jouer</h3><p>Touche un bouton, l'action part dans le jeu. En montant à bord, le panneau passe tout seul sur l'onglet Vol et prend la couleur du fabricant du vaisseau.</p></div>
       </div>
     </div>
   </section>
@@ -236,16 +289,19 @@
         <p class="lead">Rangés comme dans un vrai cockpit : le train d'atterrissage est avec l'atterrissage, les contre-mesures avec le combat.</p>
       </div>
       <div class="tabs-grid">
-        <div class="tab"><h3>Vol <small>28 boutons</small></h3><p>Flight Ready, alimentation, moteurs, quantique, découplé, train, portes, ailes repliables, vision nocturne.</p></div>
-        <div class="tab new"><h3>MFD <small>pavé 3×3</small></h3><p>Naviguer dans les écrans du cockpit avec une croix, choisir l'écran, afficher l'une des 8 vues, réparer tout.</p></div>
+        <div class="tab"><h3>Vol <small>30 boutons</small></h3><p>Flight Ready, alimentation, moteurs, quantique, découplé, train, portes, ailes repliables, vision nocturne.</p></div>
+        <div class="tab new"><h3>Modes <small>nouveau</small></h3><p>Combat, scan, minage, NAV, SCM, engager le saut, amarrage, et les assistances de vol : G-safe, ESP, limiteur… Aucune touche à assigner.</p></div>
+        <div class="tab new"><h3>Télémétrie · Voyants <small>en direct</small></h3><p>Instruments, alertes, boucliers, coque, voyage quantique, contrat suivi et performances, donnés par le jeu lui-même.</p></div>
+        <div class="tab"><h3>MFD <small>pavé 3×3</small></h3><p>Naviguer dans les écrans du cockpit avec une croix, choisir l'écran, afficher l'une des 8 vues, réparer tout.</p></div>
         <div class="tab"><h3>Énergie <small>13 boutons</small></h3><p>Moteurs, boucliers et armes en colonnes : max, +, −, min. Appui long pour aller au bout.</p></div>
-        <div class="tab"><h3>Combat <small>18 boutons</small></h3><p>Leurres, bruit, ciblage, cardans, et passage d'une tourelle à distance à l'autre.</p></div>
+        <div class="tab"><h3>Combat <small>18 boutons</small></h3><p>Leurres, bruit, ciblage, cardans, tourelles à distance, avec le stock de leurres sur les boutons et une alerte missile.</p></div>
         <div class="tab"><h3>Carte <small>21 boutons</small></h3><p>Tracer ou effacer une route, ma position, parcourir les zones, et naviguer dans le scanner.</p></div>
         <div class="tab"><h3>Urgence <small>7 boutons</small></h3><p>Éjection, sortie d'urgence, autodestruction : deux appuis obligatoires, bandes rouges qui défilent.</p></div>
-        <div class="tab"><h3>Minage · Recyclage <small>à la demande</small></h3><p>Affichés seulement dans les vaisseaux concernés. Le bouton Override les force en cas de doute.</p></div>
+        <div class="tab"><h3>Minage · Recyclage <small>automatiques</small></h3><p>Ils apparaissent tout seuls dans un Prospector, un MOLE, un Vulture… Curseur molette pour la puissance du laser et l'espacement des têtes.</p></div>
+        <div class="tab"><h3>Outils <small>16 boutons</small></h3><p>Rayon tracteur, fenêtre de discussion et messages rapides envoyés dans le chat en un appui (o7, Merci !, Besoin d'aide…).</p></div>
         <div class="tab"><h3>Journal <small>lu dans le jeu</small></h3><p>Missions, gains et dépenses en aUEC, sauts quantiques. Accepter ou refuser une invitation, couper une notification qui boucle.</p></div>
         <div class="tab"><h3>Caméra <small>vues 1 à 9</small></h3><p>Charger et sauvegarder des vues, déplacer la caméra, optique : champ de vision et profondeur.</p></div>
-        <div class="tab new"><h3>Emotes <small>7 catégories</small></h3><p>Les 40 emotes du jeu avec leur icône : salutations, bonne et mauvaise humeur, provocation, signaux tactiques.</p></div>
+        <div class="tab"><h3>Emotes <small>7 catégories</small></h3><p>Les 40 emotes du jeu avec leur icône : salutations, bonne et mauvaise humeur, provocation, signaux tactiques.</p></div>
         <div class="tab"><h3>VR · Perso · Favoris</h3><p>Réalité virtuelle, combinaisons libres à assigner soi-même, et tes boutons préférés tirés du catalogue.</p></div>
       </div>
     </div>
@@ -258,14 +314,16 @@
         <h2>Il connaît tes touches mieux que toi</h2>
       </div>
       <div class="feat">
+        <div class="mfd"><h3>Il parle directement au jeu</h3><p>Depuis Star Citizen 5.0, 102 boutons demandent l'action au jeu par son interface officielle, sans passer par une touche. Les autres utilisent le clavier. Un appui, une action.</p></div>
+        <div class="mfd"><h3>Des voyants qui disent vrai</h3><p>Train, portes, boucliers, NAV ou SCM : le voyant suit le vaisseau, même si tu changes l'état au clavier ou au joystick. La télémétrie est facultative et protégée par le mot de passe du jeu.</p></div>
         <div class="mfd"><h3>Lu directement dans le jeu</h3><p>Le panneau lit les raccourcis officiels dans <code>Data.p4k</code> et tes réglages perso dans <code>actionmaps.xml</code>. Un bouton suit ta touche, même si tu l'as changée, et respecte le type d'appui attendu : bref, long ou double.</p></div>
-        <div class="mfd"><h3>Écrit les raccourcis manquants</h3><p>Une action sans touche ? Menu ⚙ › <em>Écrire les raccourcis dans le jeu</em> : aperçu, jeu fermé obligatoire, sauvegarde datée avant chaque écriture, restauration en un clic.</p></div>
-        <div class="mfd"><h3>Catalogue des 1 104 actions</h3><p>Recherche en français avec synonymes, y compris les actions cachées du menu du jeu. Une étoile ajoute l'action à tes Favoris sur cet appareil.</p></div>
+        <div class="mfd"><h3>Ajoute des touches, ne touche jamais aux tiennes</h3><p>Une action sans touche reçoit la première combinaison <kbd>Alt</kbd> ou <kbd>Alt Gr</kbd> libre partout. Aperçu, sauvegarde datée, relecture et confirmation. Jeu lancé ? Le panneau prépare un profil et tape lui-même <code>pp_rebindkeys</code> dans la console : rien à redémarrer.</p></div>
+        <div class="mfd"><h3>Catalogue des 1 096 actions</h3><p>Recherche en français avec synonymes, y compris les actions cachées du menu du jeu. Une étoile ajoute l'action à tes Favoris sur cet appareil.</p></div>
         <div class="mfd"><h3>Évite les touches piégées</h3><p>Les combinaisons avec <kbd>F6</kbd> (prises par d'autres logiciels) et <kbd>F11</kbd> (le jeu y bascule le curseur et bloque le pilotage) ne sont jamais envoyées.</p></div>
-        <div class="mfd"><h3>Bandeau d'infos en direct</h3><p>Vaisseau, lieu, juridiction, zone armistice, dernières notifications : tout vient du <code>Game.log</code>, relu en continu.</p></div>
+        <div class="mfd"><h3>Bandeau d'infos en direct</h3><p>Vaisseau, lieu, juridiction, zone armistice, dernières notifications : tout vient de la télémétrie du jeu, ou du <code>Game.log</code> si elle est coupée.</p></div>
         <div class="mfd"><h3>Windows et Linux</h3><p>Sous Linux, un serveur en Python envoie les touches par un clavier virtuel du système : le jeu, lancé via Wine, Proton, Lutris ou LUG Helper, les reçoit comme d'un vrai clavier, sous X11 comme sous Wayland.</p></div>
-        <div class="mfd"><h3>LIVE, PTU, EPTU</h3><p>Le panneau trouve tous les canaux installés et suit celui qui tourne. Lance le PTU : il bascule dessus avec ses propres raccourcis et réglages, et le bandeau affiche le canal et sa version.</p></div>
-        <div class="mfd"><h3>Couleurs et style</h3><p>Huit palettes de fabricants (RSI, Anvil, Aegis, Drake, MISC, Origin, Crusader, Argo), choisies automatiquement selon le vaisseau, style Standard ou MFD, animations propres à chaque marque.</p></div>
+        <div class="mfd"><h3>LIVE, PTU, EPTU</h3><p>Le panneau trouve tous les canaux installés et suit celui qui tourne. Le bouton ⟲ LIVE copie tes touches du LIVE pour les charger sur le PTU, sans jamais modifier l'original.</p></div>
+        <div class="mfd"><h3>Couleurs et style</h3><p>Neuf palettes (RSI, Anvil, Aegis, Drake, MISC, Origin, Crusader, Argo, Grey's), choisies automatiquement selon le vaisseau, style Standard ou MFD, animations propres à chaque marque.</p></div>
       </div>
     </div>
   </section>
@@ -280,6 +338,8 @@
         <div class="rule key-rule"><b>Bloquer les armes</b><span>Les commandes d'armes restent actives partout, même en zone armistice : quand une safe zone déraille, il faut pouvoir se défendre.</span></div>
         <div class="rule key-rule"><b>Laisser une touche coincée</b><span>Bouton Relâcher toujours visible, et relâchement automatique de tout si la tablette ne donne plus de nouvelles pendant 3 secondes.</span></div>
         <div class="rule key-rule"><b>Écouter n'importe qui</b><span>Chaque PC a son propre jeton : sans lui, le serveur refuse les commandes.</span></div>
+        <div class="rule key-rule"><b>Jouer à ta place</b><span>Ni boucle, ni minuteur, ni enchaînement : une action part seulement quand tu touches un bouton, et un refus du jeu est respecté.</span></div>
+        <div class="rule key-rule"><b>Envoyer tes données ailleurs</b><span>Tout reste entre ton PC et tes appareils : pas de compte, pas de statistiques, rien sur internet.</span></div>
         <div class="rule key-rule"><b>Effacer tes réglages</b><span>Ton dossier <code>perso</code> (jeton, certificat, pages à toi) est conservé à chaque mise à jour et n'est jamais partagé.</span></div>
         <div class="rule key-rule"><b>Demander d'installer quoi que ce soit</b><span>Tout tourne avec PowerShell, présent sur chaque Windows, ou Python 3, présent sur presque chaque Linux. L'archive partagée contient déjà les raccourcis du jeu.</span></div>
       </div>
@@ -290,36 +350,36 @@
     <div class="wrap">
       <div class="head">
         <div class="eyebrow">Où en est le projet</div>
-        <h2>Version 1.3.0, et la suite sur l'établi</h2>
+        <h2>Version 1.8.3, et la suite sur l'établi</h2>
       </div>
       <div class="status">
         <div class="mfd">
-          <span class="chip ok">Nouveau · 1.3.0</span>
+          <span class="chip ok">Nouveau · 1.5 à 1.8</span>
           <ul>
-            <li>Serveur Linux : Wine, Proton, Lutris, LUG Helper</li>
-            <li>Touches par clavier virtuel, X11 et Wayland</li>
-            <li>PTU, EPTU, HOTFIX trouvés tout seuls</li>
-            <li>Bascule automatique sur le canal lancé</li>
-            <li>Raccourcis propres à chaque canal</li>
+            <li>Star Citizen 5.0 : 102 boutons sans touche à assigner</li>
+            <li>Onglet Modes : mode actif, saut, assistances de vol</li>
+            <li>Télémétrie : cockpit, voyage quantique, contrat suivi, performances</li>
+            <li>Voyants calés sur l'état réel du vaisseau</li>
+            <li>Installable comme une application, en plein écran</li>
           </ul>
         </div>
         <div class="mfd">
-          <span class="chip ok">Déjà là · 1.1 et 1.2</span>
+          <span class="chip ok">Déjà là · 1.1 à 1.4</span>
           <ul>
-            <li>13 onglets, catalogue, favoris, journal</li>
-            <li>Onglet Carte et actions cachées du jeu</li>
-            <li>Pavé 3×3 de navigation MFD</li>
+            <li>Linux, PTU, catalogue, favoris, journal</li>
+            <li>Minage et Recyclage automatiques, curseur molette</li>
+            <li>Carte, outils, messages rapides, emotes</li>
             <li>Écriture des raccourcis dans le jeu</li>
-            <li>Emotes en 7 catégories, animations par fabricant</li>
+            <li>Écran de démarrage, animations par fabricant</li>
           </ul>
         </div>
         <div class="mfd">
           <span class="chip next">Plus tard</span>
           <ul>
-            <li>Test en jeu sous Linux</li>
-            <li>Tests en jeu des tourelles et invitations</li>
+            <li>Journal complet avec le jeu en anglais</li>
+            <li>Réglages de visée et modificateurs de recyclage</li>
+            <li>Télémétrie et application sous Linux</li>
             <li>Prix du commerce (UEX)</li>
-            <li>Partage de mission en un bouton</li>
             <li>Affichage dans un casque Quest 3S</li>
           </ul>
         </div>
@@ -337,8 +397,15 @@
 </footer>
 
 <script>
-  const MAKERS = { RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d', MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f' };
-  const SHIPS = { RSI: 'RSI Aurora Mk II', Anvil: 'Anvil Carrack', Aegis: 'Aegis Gladius', Drake: 'Drake Cutlass Black', MISC: 'MISC Freelancer', Origin: 'Origin 400i', Crusader: 'Crusader C2 Hercules', Argo: 'Argo MOLE' };
+  const MAKERS = { RSI: '#3cc8f5', Anvil: '#9bc53d', Aegis: '#a9bccf', Drake: '#ff8a3d', MISC: '#2ed3b7', Origin: '#d8b46a', Crusader: '#9cc4ff', Argo: '#ffd23f', "Grey's": '#7ccf4f' };
+  const SHIPS = { RSI: 'RSI Aurora Mk II', Anvil: 'Anvil Carrack', Aegis: 'Aegis Gladius', Drake: 'Drake Cutlass Black', MISC: 'MISC Freelancer', Origin: 'Origin 400i', Crusader: 'Crusader C2 Hercules', Argo: 'Argo MOLE', "Grey's": "Grey's Shiv" };
+  const sw = document.getElementById('swatches');
+  for (const [name, hex] of Object.entries(MAKERS)) {
+    const d = document.createElement('div'); d.className = 'sw'; d.style.setProperty('--c', hex);
+    const i = document.createElement('i'); const txt = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = name; const s = document.createElement('span'); s.textContent = SHIPS[name] + ' · ' + hex;
+    txt.append(b, s); d.append(i, txt); sw.append(d);
+  }
   const box = document.getElementById('makers');
   function setMaker(name) {
     const hex = MAKERS[name], n = parseInt(hex.slice(1), 16);

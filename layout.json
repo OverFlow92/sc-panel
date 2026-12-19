@@ -65,6 +65,46 @@
       ]
     },
     {
+      "name": "Modes", "direct": true,
+      "groups": [
+        {
+          "name": "Mode actif", "column": 1, "grid": 2,
+          "buttons": [
+            { "label": "Vol", "action": "seat_general/v_set_flight_mode" },
+            { "label": "Combat", "action": "seat_general/v_set_guns_mode" },
+            { "label": "Scan", "action": "seat_general/v_set_scan_mode" },
+            { "label": "Quantique", "action": "seat_general/v_set_quantum_mode" },
+            { "label": "Minage", "action": "seat_general/v_set_mining_mode" },
+            { "label": "Recyclage", "action": "seat_general/v_set_salvage_mode" },
+            { "label": "Ravitaillement", "action": "seat_general/v_set_refuel_mode", "wide": true }
+          ]
+        },
+        {
+          "name": "Navigation", "column": 2, "grid": 2,
+          "buttons": [
+            { "label": "SCM", "action": "spaceship_movement/v_master_mode_set_scm" },
+            { "label": "NAV", "action": "spaceship_movement/v_master_mode_set_nav" },
+            { "label": "Engager le saut", "action": "spaceship_quantum/v_toggle_qdrive_engagement", "color": "accent", "wide": true },
+            { "label": "Amarrage", "action": "spaceship_docking/v_toggle_docking_request" },
+            { "label": "Verrouiller portes", "action": "seat_general/v_toggle_all_doorlocks", "mode": "toggle" }
+          ]
+        },
+        {
+          "name": "Assistances de vol", "column": 3, "grid": 2,
+          "buttons": [
+            { "label": "G-safe", "action": "spaceship_movement/v_ifcs_toggle_gforce_safety", "mode": "toggle" },
+            { "label": "ESP", "action": "spaceship_movement/v_ifcs_toggle_esp", "mode": "toggle" },
+            { "label": "Limiteur", "action": "spaceship_movement/v_ifcs_speed_limiter_toggle", "mode": "toggle" },
+            { "label": "Proximité", "action": "spaceship_movement/v_ifcs_proximity_assist_toggle", "mode": "toggle" },
+            { "label": "Comp. gravité", "action": "spaceship_movement/v_ifcs_gravity_compensation_toggle", "mode": "toggle" },
+            { "label": "Comp. vent", "action": "spaceship_movement/v_ifcs_wind_compensation_toggle", "mode": "toggle" },
+            { "label": "Stabilité", "action": "spaceship_movement/v_ifcs_stability_toggle", "mode": "toggle" },
+            { "label": "Croisière", "action": "spaceship_movement/v_ifcs_throttle_swap_mode", "mode": "toggle" }
+          ]
+        }
+      ]
+    },
+    {
       "name": "MFD",
       "groups": [
         {
