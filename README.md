@@ -150,20 +150,24 @@ Ce qu'elle ajoute :
 
 ### Activer
 
-1. Double-clique sur **`Activer-telemetrie.bat`**. Il pose la variable d'environnement `GRPC_CLIENT_SERVER_ENABLED=true` pour ton compte Windows, et ajoute `"telemetrie": 2942` dans `perso/config.json`.
+1. Double-clique sur **`Activer-telemetrie.bat`**. Il pose la variable d'environnement `GRPC_CLIENT_SERVER_ENABLED=true` pour ton compte Windows, et ajoute `"telemetrie": 2942` dans `perso/config.json`. La variable reste nécessaire avec Star Citizen 5.0 (vérifié en décembre 2026), même si la documentation de CIG ne cite que l'option du jeu.
 2. **Quitte complètement le launcher RSI** : clic droit sur son icône près de l'horloge, puis Quitter. Fermer la fenêtre ne suffit pas, car le launcher ne relit pas les variables d'environnement tant qu'il tourne.
 3. Relance le launcher, puis le jeu, puis SC Panel (`Lancer.bat`).
-
-4. **Depuis Star Citizen 5.0**, le jeu demande un mot de passe. Il est dans les options du jeu (« Telemetry Passphrase », parfois affiché `@pause_OptionsGameTelemetryPassphrase`). Saisis-le dans le panneau : **⚙ → Mot de passe de télémétrie…**. Il est pris en compte tout de suite, sans relancer, et le panneau te dit si le jeu l'accepte. **Si tu le régénères dans le jeu, saisis le nouveau au même endroit.** Il est gardé sur ton PC dans `perso/telemetrie.key`, chiffré pour ton compte Windows, et n'est jamais réaffiché. On peut aussi l'enregistrer depuis le PC avec `Mot-de-passe-telemetrie.bat`.
+4. **Depuis Star Citizen 5.0**, règle aussi les options du jeu, rubrique « Comms, FOIP, VR & Head Tracking ». Leurs noms s'affichent parfois sous la forme entre parenthèses :
+   - **Game Telemetry** (`@pause_OptionsGameTelemetryEnabled`) : Oui ;
+   - **Game Telemetry Actions** (`@pause_OptionsGameTelemetryTriggerActions`) : Oui, pour les boutons « direct » et l'onglet Modes ;
+   - **Game Telemetry Debug Info** (`@pause_OptionsGameTelemetryDebugInfo`) : Oui, pour le cadre Performances (facultatif) ;
+   - **Local Services Access** (`@pause_OptionsLocalServicesAccess`) : laisse « Local Only ».
+5. **Le jeu demande un mot de passe** : il est juste en dessous, **Game Telemetry Passphrase** (`@pause_OptionsGameTelemetryPassphrase`). Saisis-le dans le panneau : **⚙ → Mot de passe de télémétrie…**. Il est pris en compte tout de suite, sans relancer, et le panneau te dit si le jeu l'accepte. **Si tu le régénères dans le jeu, saisis le nouveau au même endroit.** Il est gardé sur ton PC dans `perso/telemetrie.key`, chiffré pour ton compte Windows, et n'est jamais réaffiché. On peut aussi l'enregistrer depuis le PC avec `Mot-de-passe-telemetrie.bat`.
 
 L'onglet **Télémétrie** indique « en direct » quand tout marche, et « refusée par le jeu » si le mot de passe manque ou est faux. **`Desactiver-telemetrie.bat`** fait l'inverse : il retire la variable et coupe la lecture. Là aussi, quitte complètement le launcher puis relance-le.
 
 ### Ce que fait SC Panel, et ce qu'il ne fait pas
 
 - **Tout reste sur ton PC.** Le panneau lit l'état que le jeu publie sur `127.0.0.1:2942`.
-- **Boutons « direct » (5.0 et suivants).** Si l'option « Telemetry Trigger Actions » du jeu est sur Oui, le jeu donne la liste des actions qu'il accepte de déclencher sans touche. Les boutons concernés affichent « direct » : plus besoin de leur assigner une touche. Un appui = une action, sans répétition ni enchaînement.
+- **Boutons « direct » (5.0 et suivants).** Si l'option « Game Telemetry Actions » du jeu est sur Oui, le jeu donne la liste des actions qu'il accepte de déclencher sans touche. Les boutons concernés affichent « direct » : plus besoin de leur assigner une touche. Un appui = une action, sans répétition ni enchaînement.
 - **Les autres boutons restent au clavier** : le jeu n'accepte pas tout (MFD, carte, contre-mesures, postcombustion, frein…). Pour tout garder au clavier : **⚙ → Envoi des actions → Clavier**, ou l'option du jeu sur Non.
-- Depuis la 5.0, le jeu publie aussi les boucliers, la coque, les portes, le mode NAV / SCM, le mode actif (combat, scan, minage, quantique…) et le **voyage quantique** : destination, distance et temps restant s'affichent dans l'onglet Télémétrie et dans le bandeau. Le même onglet montre le **contrat suivi** et les **performances** (images/s, carte graphique, mémoire vidéo, ping, serveur), si « Telemetry Debug Info » est sur Oui dans les options du jeu. Le lieu, la juridiction et l'armistice viennent aussi du jeu. Il ne publie toujours pas l'énergie attribuée à chaque module.
+- Depuis la 5.0, le jeu publie aussi les boucliers, la coque, les portes, le mode NAV / SCM, le mode actif (combat, scan, minage, quantique…) et le **voyage quantique** : destination, distance et temps restant s'affichent dans l'onglet Télémétrie et dans le bandeau. Le même onglet montre le **contrat suivi** et les **performances** (images/s, carte graphique, mémoire vidéo, ping, serveur), si « Game Telemetry Debug Info » est sur Oui dans les options du jeu. Le lieu, la juridiction et l'armistice viennent aussi du jeu. Il ne publie toujours pas l'énergie attribuée à chaque module.
 - La télémétrie dépend du jeu : un patch peut la retirer ou la changer. Elle était par exemple absente d'un build PTU 5.0 de décembre 2026. Le panneau retombe alors simplement sur le `Game.log`.
 
 > **Avertissement.** Depuis la 5.0, cette interface se règle dans les options du jeu, et Cloud Imperium Games la documente : [Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). Elle peut changer à chaque version du jeu. CIG demande de ne pas automatiser le jeu ni chercher un avantage injuste : SC Panel n'envoie une action que lorsque tu touches un bouton, et respecte les refus du jeu. Il ne modifie ni le jeu ni ses fichiers pour s'en servir. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
@@ -269,7 +273,7 @@ Il regroupe des commandes envoyées **directement au jeu**, sans touche à assig
 - **Navigation** : SCM, NAV, engager le saut, amarrage, verrouiller les portes ;
 - **Assistances de vol** : G-safe, ESP, limiteur, proximité, compensations de gravité et de vent, stabilité, croisière.
 
-L'onglet apparaît quand le jeu accepte les actions directes (Star Citizen 5.0 et suivants, « Telemetry Trigger Actions » sur Oui, voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)). Dans `layout.json`, `"direct": true` sur une page lui donne ce comportement.
+L'onglet apparaît quand le jeu accepte les actions directes (Star Citizen 5.0 et suivants, « Game Telemetry Actions » sur Oui, voir [Télémétrie du jeu](#télémétrie-du-jeu-facultative)). Dans `layout.json`, `"direct": true` sur une page lui donne ce comportement.
 
 ## Onglet MFD
 

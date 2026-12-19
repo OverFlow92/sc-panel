@@ -1599,7 +1599,7 @@ function makeButton(def, opts = {}) {
     }
     disarm();
     const direct = directFor(def);
-    if (!direct && def.missing && def.directOnly) { toast('Disponible quand le jeu est connecté et accepte les actions (Telemetry Trigger Actions sur Oui)', 'info'); return; }
+    if (!direct && def.missing && def.directOnly) { toast('Disponible quand le jeu est connecté et accepte les actions (option Game Telemetry Actions sur Oui)', 'info'); return; }
     if (!direct && def.missing) { toast('Pas de touche pour « ' + (def.gameLabel || def.label) + ' » : assigne-la dans le jeu', 'info'); return; }
     el.setPointerCapture(e.pointerId);
     down = true;
@@ -2514,7 +2514,7 @@ function buildTele(p, page) {
     passBtn.hidden = !!data || !s.teleRefused;
     status.className = data ? 'ok' : 'warn';
     status.textContent = data ? 'Télémétrie : en direct (' + (s.now - s.tele.at) + ' ms)'
-      : s.teleOn === false ? 'Télémétrie : désactivée (activer-telemetrie.ps1, voir le README)'
+      : s.teleOn === false ? 'Télémétrie : désactivée (lance Activer-telemetrie.bat sur le PC, voir le README)'
       : s.teleRefused ? 'Télémétrie : refusée par le jeu, mot de passe absent ou faux'
       : s.tele ? 'Télémétrie : plus de nouvelles du jeu' : 'Télémétrie : absente (jeu fermé ou API non activée, voir le README)';
     if (!data) return;
