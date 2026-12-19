@@ -1428,6 +1428,7 @@ function makeJog(def) {
   };
   el.addEventListener('pointerup', stop);
   el.addEventListener('pointercancel', stop);
+  el.addEventListener('lostpointercapture', stop);
   return el;
 }
 
@@ -1503,14 +1504,15 @@ async function directSync(s) {
     paintDirect();
   } catch (e) {} finally { directLoading = false; }
 }
-const DIRECT_ERR = { indisponible: 'pas disponible ici', trop_rapide: 'trop rapide, réessaie', echec: 'le jeu a refusé', maintien_refuse: 'le jeu a refusé',
+const DIRECT_ERR = { indisponible: 'pas disponible ici', trop_rapide: 'trop rapide, réessaie', echec: 'le jeu a refusé', maintien_refuse: 'le jeu a refusé', filtree: 'bloqué par le jeu en ce moment',
   sans_reponse: 'le jeu ne répond pas', inconnu: 'réponse inconnue du jeu' };
 // sendKey : la touche d'origine, utilisée seulement si le jeu dit clairement qu'il ne connaît pas l'action. Après un
-// silence du jeu on ne renvoie rien : l'action a pu partir, et un interrupteur basculerait deux fois.
+// silence du jeu on ne renvoie rien : l'action a pu partir, et un interrupteur basculerait deux fois. « Filtrée » ou
+// « trop rapide » sont des refus voulus par le jeu (menu, cinématique, débit) : on prévient, on ne contourne pas.
 function sendDirect(name, def, sendKey, onFail) {
   api('action', { n: name }, j => {
     if (j.r === 'ok') return;
-    if (j.r === 'action_inconnue' || j.r === 'filtree') {
+    if (j.r === 'action_inconnue') {
       directNames.delete(name);
       paintDirect();
       if (!def.missing && !def.unbound) { sendKey(); return; }

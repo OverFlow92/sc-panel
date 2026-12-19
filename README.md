@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.8.1 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.8.2 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -164,7 +164,7 @@ L'onglet **Télémétrie** indique « en direct » quand tout marche, et « refu
 - Depuis la 5.0, le jeu publie aussi les boucliers, la coque, les portes, le mode NAV / SCM, le mode actif (combat, scan, minage, quantique…) et le **voyage quantique** : destination, distance et temps restant s'affichent dans l'onglet Télémétrie et dans le bandeau. Le même onglet montre le **contrat suivi** et les **performances** (images/s, carte graphique, mémoire vidéo, ping, serveur), si « Telemetry Debug Info » est sur Oui dans les options du jeu. Le lieu, la juridiction et l'armistice viennent aussi du jeu. Il ne publie toujours pas l'énergie attribuée à chaque module.
 - La télémétrie dépend du jeu : un patch peut la retirer ou la changer. Elle était par exemple absente d'un build PTU 5.0 de décembre 2026. Le panneau retombe alors simplement sur le `Game.log`.
 
-> **Avertissement.** Depuis la 5.0, cette interface se règle dans les options du jeu, mais nous n'avons pas trouvé de documentation officielle de Cloud Imperium Games sur son usage par des outils tiers. SC Panel ne modifie ni le jeu ni ses fichiers pour s'en servir. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
+> **Avertissement.** Depuis la 5.0, cette interface se règle dans les options du jeu, et Cloud Imperium Games la documente : [Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). Elle peut changer à chaque version du jeu. CIG demande de ne pas automatiser le jeu ni chercher un avantage injuste : SC Panel n'envoie une action que lorsque tu touches un bouton, et respecte les refus du jeu. Il ne modifie ni le jeu ni ses fichiers pour s'en servir. Tu l'actives **à tes propres risques**, et tu peux la désactiver à tout moment avec `Desactiver-telemetrie.bat`.
 
 Les noms et numéros des champs viennent du jeu lui-même ; SC Panel n'en garde que ce qu'il faut pour lire l'état, et n'embarque aucun fichier tiers. Merci à **SpartanWolf723**, qui a documenté le schéma de cette interface (d'après les travaux de **Mallachi** et de **ShipBit**). **La fonction télémétrie sera retirée si CIG le demande.**
 
