@@ -259,7 +259,6 @@ LOG_CANDIDATES = []
 LOG_PATH = None
 
 TIME_RX = re.compile(r'^<(\d{4}-\d\d-\d\dT[\d:.]+)Z>')
-NOTICE_RX = re.compile(r'Added notification "([^"]*)')
 CHANNEL_RX = re.compile(r"(rejoint|quitt\S*|joined|left)\s+(?:the\s+|le\s+)?(?:canal|channel)\s+'(.+?) : (.+)'", re.I)
 LOCATION_RX = re.compile(r'requested inventory for Location\[([^\]]+)\]')
 JURISDICTION_RX = re.compile(r'(?:juridiction de|Entered) (.+?)(?: Jurisdiction)?$', re.I)
@@ -268,14 +267,14 @@ REWARD_RX = re.compile(r'(\d[\d\s.,]*)\s*aUEC', re.I)
 SHOP_RX = re.compile(r'shopName\[([^\]]*)\].*?client_price\[([\d.]+)\]')
 QUANTUM_RX = re.compile(r'\|\s*([A-Za-z0-9_]+?)_\d+\[\d+\]\|CSCItemNavigation::OnQuantumDriveArrived')
 VERSION_RX = re.compile(r'"Version"\s*:\s*"([^"]+)"')
-MAX_EVENTS = 40
+MAX_EVENTS = 200
 
 
 def reset_state():
     with STATE_LOCK:
         S.update(location=None, locationAt=0, jurisdiction=None, jurisdictionAt=0, armistice=None, armisticeAt=0,
                  monitored=None, notice=None, noticeAt=0, onBoard=None, ship=None, shipOwner=None, shipAt=0,
-                 pilotSeatLeftAt=0, events=[], sessionStart=0, missions=0, quantum=0, injuries=0, earned=0, spent=0)
+                 pilotSeatLeftAt=0, events=[], sessionStart=0, prompt=None, missions=0, quantum=0, injuries=0, earned=0, spent=0)
 
 
 reset_state()
@@ -302,19 +301,25 @@ def fr_number(n):
 
 
 def notice_kind(low):
-    if (low.startswith(('nouvelle mission', 'mission terminée', 'objectif terminé', 'contrat partagé', 'contract accepted',
-                        'mission disponible', 'objectif clos', 'mission complete', 'new mission')) or 'échou' in low):
-        return 'mission'
-    if 'auec' in low or low.startswith('transaction valid'):
-        return 'argent'
-    if ('membre' in low or "chef d'équipe" in low or low.startswith('groupe') or ' groupe' in low or 'expulsé' in low
-            or low.startswith('vous avez créé') or 'party' in low):
+    if (any(x in low for x in ('party', 'friend', 'membre', 'member joined', 'member left', "chef d'équipe", ' groupe', 'expulsé', ' ami'))
+            or low.startswith(('groupe', 'vous avez créé'))):
         return 'groupe'
-    if low.startswith('blessure') or "services d'urgence" in low or low.startswith('lit médicalisé') or 'injury' in low:
+    if (low.startswith(('nouvelle mission', 'nouvel objectif', 'mission ', 'objectif ', 'contrat ', 'new mission', 'new objective',
+                        'objective ', 'contract ')) or 'échou' in low):
+        return 'mission'
+    if 'auec' in low or low.startswith('transaction '):
+        return 'argent'
+    if (low.startswith(('blessure', 'lit médicalisé'))
+            or any(x in low for x in ("services d'urgence", 'injury', 'medical bed', 'emergency services'))):
         return 'sante'
-    if 'voyage quanti' in low or 'voyage quantum' in low or 'quantum travel' in low:
+    if any(x in low for x in ('voyage quanti', 'voyage quantum', 'quantum travel')):
         return 'quantique'
-    if 'propriété privée' in low or 'zone réglementée' in low or 'restricted area' in low:
+    if 'hangar' in low:
+        return 'hangar'
+    if CHANNEL_RX.search(low):
+        return 'vaisseau'
+    if any(x in low for x in ('propriété privée', 'private property', 'zone réglementée', 'restricted area', 'armistice',
+                              'juridiction', 'jurisdiction', 'surveill', 'monitored')):
         return 'zone'
     return None
 
@@ -324,7 +329,33 @@ def ship_key(ship):
     return '_' + '_'.join(words[1:]).lower() if len(words) >= 2 else None
 
 
+NOTICE_END_RX = re.compile(r'\[(\d+)\], Action: (?:Remove|StartFade)')
+NOTICE_ID_RX = re.compile(r'^"\s*\[(\d+)\]')
+PEND = None   # notification écrite sur plusieurs lignes : [texte, heure, nombre de lignes]
+
+
 def parse_line(line):
+    global PEND
+    if PEND:
+        rest = TIME_RX.sub('', line).strip()
+        q = rest.find('"')
+        PEND[2] += 1
+        if q < 0 and PEND[2] < 5:
+            PEND[0] += '\n' + rest
+            return
+        raw, pend_at, _ = PEND
+        PEND = None
+        if q >= 0:
+            with STATE_LOCK:
+                handle_notice(raw + '\n' + rest[:q], rest[q:], pend_at)
+            return
+    if '], Action: ' in line:
+        m = NOTICE_END_RX.search(line)
+        if m:
+            with STATE_LOCK:
+                if S['prompt'] and S['prompt']['id'] == m.group(1):
+                    S['prompt'] = None
+            return
     is_notice = 'Added notification' in line
     seat_left = 'ClearDriver' in line
     shop = 'SendShopBuyRequest' in line
@@ -365,40 +396,60 @@ def parse_line(line):
         if m:
             S['location'], S['locationAt'] = m.group(1), at
             return
-        m = NOTICE_RX.search(line)
-        if not m:
+        mark = 'Added notification "'
+        start = line.find(mark)
+        if start < 0:
             return
-        text = TAG_RX.sub('', m.group(1)).strip().rstrip(':').strip()
-        if not text:
+        start += len(mark)
+        close = line.find('"', start)
+        if close < 0:
+            PEND = [line[start:], at, 0]
             return
-        S['notice'], S['noticeAt'] = text, at
-        low = text.lower()
-        kind = notice_kind(low)
-        if kind:
-            add_event(at, kind, text)
-            if low.startswith(('mission terminée', 'mission complete')):
-                S['missions'] += 1
-            if low.startswith('blessure') or 'injury' in low:
-                S['injuries'] += 1
-            if kind == 'argent':
-                r = REWARD_RX.search(text)
-                if r:
-                    S['earned'] += parse_amount(r.group(1))
-        c = CHANNEL_RX.search(text)
-        if c:
-            joined = c.group(1).lower() in ('rejoint', 'joined')
-            if joined or S['ship'] is None or S['ship'] == c.group(2):
-                S['ship'], S['shipOwner'], S['onBoard'], S['shipAt'] = c.group(2), c.group(3), joined, at
-            return
-        leaving = low.startswith(('départ', 'sortie')) or 'leaving' in low or 'exit' in low
-        if 'armistice' in low:
-            S['armistice'], S['armisticeAt'] = not leaving, at
-        elif 'surveill' in low or 'monitored' in low:
-            S['monitored'] = not leaving
-        elif 'juridiction' in low or 'jurisdiction' in low:
-            j = JURISDICTION_RX.search(text)
-            if j:
-                S['jurisdiction'], S['jurisdictionAt'] = j.group(1), at
+        handle_notice(line[start:close], line[close:], at)
+
+
+def handle_notice(raw, tail, at):
+    """Notification complète du jeu ; tail : la suite de la ligne, qui porte son numéro."""
+    parts = [re.sub(r'~mission\([^)]*\)', '…', x).strip().strip(':').strip() for x in TAG_RX.sub('', raw).split('\n')]
+    parts = [x for x in parts if x]
+    if not parts:
+        return
+    text = ' — '.join(parts)
+    lowered = text.lower()
+    shared = lowered.startswith(('contract shared', 'contrat partagé'))
+    num = NOTICE_ID_RX.match(tail)
+    if num and (shared or (len(parts) > 1 and lowered.endswith('?'))):
+        S['prompt'] = {'id': num.group(1), 'at': at, 'who': '' if shared else parts[0], 'text': text if shared else parts[-1],
+                       'kind': 'contrat' if shared else 'groupe' if 'party' in lowered or 'groupe' in lowered
+                       else 'ami' if 'friend' in lowered or ' ami' in lowered else 'autre'}
+    S['notice'], S['noticeAt'] = text, at
+    low = text.lower()
+    kind = notice_kind(low)
+    if kind:
+        add_event(at, kind, text)
+        if low.startswith(('mission terminée', 'mission complete', 'contract complete')):
+            S['missions'] += 1
+        if low.startswith('blessure') or 'injury' in low:
+            S['injuries'] += 1
+        if kind == 'argent':
+            r = REWARD_RX.search(text)
+            if r:
+                S['earned'] += parse_amount(r.group(1))
+    c = CHANNEL_RX.search(text)
+    if c:
+        joined = c.group(1).lower() in ('rejoint', 'joined')
+        if joined or S['ship'] is None or S['ship'] == c.group(2):
+            S['ship'], S['shipOwner'], S['onBoard'], S['shipAt'] = c.group(2), c.group(3), joined, at
+        return
+    leaving = low.startswith(('départ', 'sortie')) or 'leaving' in low or 'exit' in low
+    if 'armistice' in low:
+        S['armistice'], S['armisticeAt'] = not leaving, at
+    elif 'surveill' in low or 'monitored' in low:
+        S['monitored'] = not leaving
+    elif 'juridiction' in low or 'jurisdiction' in low:
+        j = JURISDICTION_RX.search(text)
+        if j:
+            S['jurisdiction'], S['jurisdictionAt'] = j.group(1), at
 
 
 def pick_log():
@@ -467,7 +518,7 @@ def state_json():
             'armistice': S['armistice'], 'armisticeAt': S['armisticeAt'], 'monitored': S['monitored'],
             'notice': S['notice'], 'noticeAt': S['noticeAt'], 'onBoard': S['onBoard'],
             'ship': S['ship'], 'shipOwner': S['shipOwner'], 'shipAt': S['shipAt'], 'pilotSeatLeftAt': S['pilotSeatLeftAt'],
-            'events': list(S['events']),
+            'events': list(S['events']), 'prompt': S['prompt'],
             'stats': {k: S[k] for k in ('sessionStart', 'missions', 'quantum', 'injuries', 'earned', 'spent')},
             'now': int(time.time() * 1000),
         }

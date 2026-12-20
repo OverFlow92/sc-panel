@@ -351,6 +351,17 @@
   .jlist { flex: 1; min-height: 0; max-height: 70vh; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
   .jlist li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 6px; border-left: 3px solid var(--kc, var(--line)); border-bottom: 1px solid var(--line); font-size: 15px; }
   .jlist time { font: 600 13px "Rajdhani", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .jlist li.day { display: block; border-left: 0; padding-top: 10px; color: var(--cyan); font-weight: 700; font-size: 13px; }
+  .jfilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .jcontract[hidden] { display: none; } .jlist [data-kind="vaisseau"], .jlist [data-kind="hangar"] { --kc: #8fb7d9; }
+  .phone .btn:has(.tbadge) .label { margin-top: 12px; }
+  .phone .tbadge { top: 2px; left: 3px; padding: 0 4px; font-size: 12px; }
+  #ask { position: fixed; z-index: 45; left: 50%; bottom: max(84px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(460px, calc(100vw - 24px)); padding: 14px 16px;
+    background: #0f1a24; border: 2px solid var(--cyan); border-radius: 12px; box-shadow: 0 8px 40px rgba(0, 0, 0, .7); }
+  #ask[hidden] { display: none; }
+  #ask > b { display: block; color: var(--cyan); letter-spacing: .06em; text-transform: uppercase; font-size: 14px; }
+  #ask .who { display: block; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; } #ask p { margin: 4px 0 0; }
+  #ask .row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 12px; } #ask .btn { min-height: 60px; }
   .jlist .empty { display: block; border-left: 0; color: var(--muted); }
   .jlist [data-kind="mission"] { --kc: var(--cyan); }
   .jlist [data-kind="argent"] { --kc: var(--green); }
@@ -565,7 +576,9 @@
     .phone .cols.fill[data-n="3"] > .stack:nth-child(3) { grid-column: 1 / -1; }
     .phone .btn .label { hyphens: manual; }
     .phone .grid.generic { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    .phone .journal { grid-template-rows: auto minmax(0, 1fr); }
+    .phone .journal { display: flex; flex-direction: column; overflow-y: auto; }
+    .phone .journal > * { flex: none; min-height: auto; }
+    .phone .journal .jlog { height: 62vh; }
     .phone .journal .jside .group:last-child { flex: none; }
     .phone .journal .jside .grid { flex: none; grid-auto-rows: 58px; }
     .phone #auto, .phone #reset { display: none; }
@@ -834,6 +847,7 @@
 <div class="infobar" id="info"></div>
 <button id="alarm" type="button" hidden></button>
 <main id="main"><div class="message">Chargement…</div></main>
+<div id="ask" role="alertdialog" aria-live="assertive" hidden></div>
 <div id="modules-menu" hidden></div>
 <div id="catalog" hidden>
   <div class="cat-head">
@@ -1164,6 +1178,7 @@ function renderInfo(s) {
   autoSwitch(s);
   teleSync(s);
   themeFromState(s);
+  renderAsk(s);
   renderJournal(s);
   renderSummary(s);
   const bar = document.getElementById('info');
@@ -2447,19 +2462,7 @@ function buildTele(p, page) {
         + ck(env.breathable_atmosphere ? 'AIR RESPIRABLE' : 'AIR NON RESPIRABLE', env.breathable_atmosphere ? 'info' : 'crit')
         + (ast.uec_balance ? ck(grp(String(ast.uec_balance)) + ' UEC', 'info') : '') + '</div></section>';
     }
-    // Contrat suivi dans le mobiGlas (5.0+).
-    const ct = a && a.state && a.state.tracked_contract && a.state.tracked_contract.details;
-    if (ct && ct.title) {
-      const done = ct.objectives_completed || 0, total = ct.objectives_total || 0;
-      const left = ct.ends_at_unix_ms ? (ct.ends_at_unix_ms - s.now) / 1000 : null;
-      const when = left === null ? '' : left <= 0 ? 'échéance passée' : left < 3600 ? 'reste ' + qtTime(left) : 'reste ' + Math.floor(left / 3600) + ' h ' + String(Math.floor(left % 3600 / 60)).padStart(2, '0');
-      html += `<section class="pan p-ct"><h2>CONTRAT${when ? `<i class="${left < 300 ? 'late' : ''}">${when}</i>` : ''}</h2><div class="qt-dest">${esc(ct.title)}</div>`
-        + (ct.giver_name ? `<small class="by">${esc(ct.giver_name)}</small>` : '')
-        + (ct.current_objective && ct.current_objective.text ? `<p>${esc(ct.current_objective.text)}</p>` : '')
-        + (total ? seg('OBJECTIFS', done / total, done + ' / ' + total, -1, -1) : '') + '</section>';
-    }
-    // Contrat suivi dont le détail n'est pas encore arrivé.
-    else if (a && a.state && a.state.tracked_contract) html += '<section class="pan p-ct"><h2>CONTRAT</h2><p>Contrat suivi, détail pas encore reçu : arrête puis reprends son suivi dans le mobiGlas.</p></section>';
+    html += contractHtml(data, s.now);
     // Performances : le jeu ne les donne que si « Telemetry Debug Info » est sur Oui dans ses options.
     const dbg = data.game && data.game.debug;
     if (dbg && dbg.fps) {
@@ -3086,6 +3089,63 @@ function openCatalog() {
 
 // --- Onglet Journal : totaux de la session et derniers événements lus dans le Game.log ---------
 const STATS = [['duree', 'Session'], ['missions', 'Missions'], ['earned', 'Gains aUEC'], ['spent', 'Dépenses aUEC'], ['quantum', 'Sauts QT'], ['injuries', 'Blessures']];
+// Contrat suivi dans le mobiGlas (5.0+), partagé par la Télémétrie et le Journal.
+function contractHtml(data, now) {
+  const st = data && data.actor && data.actor.state, tc = st && st.tracked_contract, ct = tc && tc.details;
+  if (!tc) return '';
+  if (!ct || !ct.title) return '<section class="pan p-ct"><h2>CONTRAT</h2><p>Contrat suivi, détail pas encore reçu : arrête puis reprends son suivi dans le mobiGlas.</p></section>';
+  const e = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const done = ct.objectives_completed || 0, total = ct.objectives_total || 0;
+  const left = ct.ends_at_unix_ms ? (ct.ends_at_unix_ms - now) / 1000 : null;
+  const when = left === null ? '' : left <= 0 ? 'échéance passée' : left < 3600 ? 'reste ' + qtTime(left) : 'reste ' + Math.floor(left / 3600) + ' h ' + String(Math.floor(left % 3600 / 60)).padStart(2, '0');
+  return `<section class="pan p-ct"><h2>CONTRAT${when ? `<i class="${left < 300 ? 'late' : ''}">${when}</i>` : ''}</h2><div class="qt-dest">${e(ct.title)}</div>`
+    + (ct.giver_name ? `<small class="by">${e(ct.giver_name)}</small>` : '')
+    + (ct.current_objective && ct.current_objective.text ? `<p>${e(ct.current_objective.text)}</p>` : '')
+    + (total ? `<div class="seg info"><span>OBJECTIFS</span><div class="t"><i style="width:${Math.min(100, done / total * 100).toFixed(1)}%"></i></div><b>${done} / ${total}</b></div>` : '') + '</section>';
+}
+
+// Filtres du journal. « Tout » laisse de côté les passages de zone, très nombreux.
+const JFILTERS = [['tout', 'Tout'], ['mission', 'Missions'], ['argent', 'Argent'], ['groupe', 'Groupe'], ['zone', 'Zones']];
+const jKeep = (f, k) => f === 'tout' ? k !== 'zone' : f === 'argent' ? k === 'argent' || k === 'achat' : k === f;
+let journalFilter = store.get('sc-journal') || 'tout';
+let journalAll = null, journalRev = -1, journalBusy = false;
+async function journalSync(s) {
+  if (s.journalRev === undefined || s.journalRev === journalRev || journalBusy || !document.querySelector('.jlist')) return;
+  journalBusy = true;
+  try {
+    const r = await fetch('/api/journal?t=' + encodeURIComponent(token), { method: 'POST' });
+    if (r.ok) { journalAll = await r.json(); journalRev = s.journalRev; journalSig = ''; renderJournal(s); }
+  } catch (e) {} finally { journalBusy = false; }
+}
+
+// Invitation reçue dans le jeu : fenêtre sur tous les onglets, avec les touches du jeu pour répondre.
+const ASKS = { groupe: 'Invitation de groupe', ami: 'Demande d\'ami', contrat: 'Contrat partagé', autre: 'Demande' };
+let askShown = null, askClosed = null;
+function renderAsk(s) {
+  const box = document.getElementById('ask'), p = s.prompt;
+  const live = p && s.now - p.at < 60000 && p.id + '|' + p.at !== askClosed;
+  if (!live) { if (!box.hidden) { box.hidden = true; askShown = null; } return; }
+  const key = p.id + '|' + p.at;
+  if (askShown === key) return;
+  askShown = key;
+  box.innerHTML = '';
+  box.append(node('b', '', ASKS[p.kind] || ASKS.autre));
+  if (p.who) box.append(node('span', 'who', p.who));
+  if (p.kind === 'contrat' || p.kind === 'autre') box.append(node('p', '', p.text));
+  const row = node('div', 'row');
+  const defs = lastLayout ? lastLayout.pages.flatMap(x => x.groups.flatMap(g => g.buttons)) : [];
+  for (const [name, label, color] of [['ui_notification_accept', 'Accepter', 'accent'], ['ui_notification_decline', 'Refuser', '']]) {
+    const def = defs.find(d => (d.action || '').endsWith('/' + name));
+    if (def) row.append(makeButton(def, { label, color }));
+  }
+  const later = node('button', 'tool', 'Masquer');
+  later.addEventListener('click', () => { askClosed = key; box.hidden = true; askShown = null; });
+  row.append(later);
+  box.append(row);
+  box.hidden = false;
+  if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+}
+
 function buildJournal(p, page) {
   const wrap = node('div', 'journal');
   const side = node('div', 'jside');
@@ -3100,7 +3160,7 @@ function buildJournal(p, page) {
     stats.append(tile);
   }
   statsBox.append(stats);
-  side.append(statsBox);
+  side.append(node('div', 'ck jcontract'), statsBox);
   for (const g of p.groups) {
     const box = node('div', 'group');
     box.append(node('h2', '', g.name));
@@ -3111,7 +3171,20 @@ function buildJournal(p, page) {
     side.append(box);
   }
   const log = node('div', 'group jlog');
-  log.append(node('h2', '', 'Journal de session'));
+  log.append(node('h2', '', 'Journal'));
+  const filters = node('div', 'jfilters');
+  for (const [id, text] of JFILTERS) {
+    const b = node('button', 'tool' + (journalFilter === id ? ' active' : ''), text);
+    b.addEventListener('click', () => {
+      journalFilter = id;
+      store.set('sc-journal', id);
+      for (const x of filters.children) x.classList.toggle('active', x === b);
+      journalSig = '';
+      if (lastState) renderJournal(lastState);
+    });
+    filters.append(b);
+  }
+  log.append(filters);
   const list = node('ol', 'jlist');
   list.append(node('li', 'empty', 'En attente du journal du jeu…'));
   log.append(list);
@@ -3141,14 +3214,21 @@ function renderJournal(s) {
     quantum: st.quantum ?? 0, injuries: st.injuries ?? 0,
   };
   for (const el of document.querySelectorAll('[data-stat]')) el.textContent = values[el.dataset.stat];
-  const events = s.events || [];
-  const sig = events.length + '|' + (events.length ? events[events.length - 1].at + events[events.length - 1].text : '');
+  const ct = document.querySelector('.jcontract');
+  if (ct) { const h = contractHtml(teleFresh(s), s.now); if (ct.dataset.h !== h) { ct.dataset.h = h; ct.innerHTML = h; } ct.hidden = !h; }
+  journalSync(s);
+  // Serveur Windows : journal complet, gardé d'une session à l'autre. Sinon, les derniers événements de l'état.
+  const events = (s.journalRev !== undefined && journalAll ? journalAll : s.events || []).filter(e => jKeep(journalFilter, e.kind));
+  const sig = journalFilter + events.length + '|' + (events.length ? events[events.length - 1].at + events[events.length - 1].text : '');
   if (sig === journalSig) return;
   journalSig = sig;
   for (const list of document.querySelectorAll('.jlist')) {
     list.innerHTML = '';
     if (!events.length) { list.append(node('li', 'empty', s.log ? 'Aucun événement pour l\'instant.' : 'Journal du jeu introuvable.')); continue; }
+    let day = new Date(s.now).toDateString();
     for (const e of [...events].reverse()) {
+      const d = e.at ? new Date(e.at) : null;
+      if (d && d.toDateString() !== day) { day = d.toDateString(); list.append(node('li', 'day', d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))); }
       const li = document.createElement('li');
       li.dataset.kind = e.kind;
       const t = document.createElement('time');

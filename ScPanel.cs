@@ -331,7 +331,6 @@ public static class ScPanel
 
     static readonly Regex TimeRx = new Regex(@"^<(\d{4}-\d\d-\d\dT[\d:.]+Z)>");
     // Certaines notifications continuent sur la ligne suivante : on ne demande pas le guillemet fermant.
-    static readonly Regex NoticeRx = new Regex("Added notification \"([^\"]*)");
     static readonly Regex ChannelRx = new Regex(@"(rejoint|quitt\S*|joined|left)\s+(?:the\s+|le\s+)?(?:canal|channel)\s+'(.+?) : (.+)'", RegexOptions.IgnoreCase);
     static readonly Regex LocationRx = new Regex(@"requested inventory for Location\[([^\]]+)\]");
     static readonly Regex JurisdictionRx = new Regex(@"(?:juridiction de|Entered) (.+?)(?: Jurisdiction)?$", RegexOptions.IgnoreCase);
@@ -350,8 +349,82 @@ public static class ScPanel
 
     static void AddEvent(long at, string kind, string text)
     {
-        Events.Add(new Ev { At = at, Kind = kind, Text = text });
+        var e = new Ev { At = at, Kind = kind, Text = text };
+        Events.Add(e);
         if (Events.Count > MaxEvents) Events.RemoveAt(0);
+        if (History == null) LoadHistory();
+        // Au lancement, le Game.log est relu depuis le début : ce qui est déjà noté ne l'est pas deux fois.
+        if (!HistorySeen.Add(at + "|" + text)) return;
+        History.Add(e);
+        if (History.Count > MaxHistory) History.RemoveAt(0);
+        JournalRev++;
+        if (DryRun && TelePort == 2942) return;
+        try { File.AppendAllText(HistoryFile, HistoryLine(e), new UTF8Encoding(false)); } catch (Exception) { }
+    }
+
+    // Journal gardé d'une session à l'autre : perso\journal.txt, une ligne par événement (heure, genre, texte).
+    const int MaxHistory = 600;
+    static List<Ev> History;
+    static readonly HashSet<string> HistorySeen = new HashSet<string>();
+    static int JournalRev;
+    static string HistoryFile { get { return Path.Combine(Path.Combine(Root, "perso"), "journal.txt"); } }
+    static string HistoryLine(Ev e) { return e.At + "\t" + e.Kind + "\t" + e.Text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ') + "\n"; }
+
+    static void LoadHistory()
+    {
+        History = new List<Ev>();
+        try
+        {
+            if (!File.Exists(HistoryFile)) return;
+            string[] lines = File.ReadAllLines(HistoryFile, Encoding.UTF8);
+            for (int i = Math.Max(0, lines.Length - MaxHistory); i < lines.Length; i++)
+            {
+                string[] p = lines[i].Split(new[] { '\t' }, 3);
+                long at;
+                if (p.Length < 3 || !long.TryParse(p[0], out at)) continue;
+                if (HistorySeen.Add(p[0] + "|" + p[2])) History.Add(new Ev { At = at, Kind = p[1], Text = p[2] });
+            }
+            if (lines.Length > MaxHistory * 2)
+            {
+                var sb = new StringBuilder();
+                foreach (var e in History) sb.Append(HistoryLine(e));
+                File.WriteAllText(HistoryFile, sb.ToString(), new UTF8Encoding(false));
+            }
+        }
+        catch (Exception) { }
+    }
+
+    static string JournalJson()
+    {
+        lock (StateGate)
+        {
+            if (History == null) LoadHistory();
+            var all = new List<Ev>(History);
+            all.Sort((a, b) => a.At.CompareTo(b.At));
+            var sb = new StringBuilder("[");
+            foreach (var e in all)
+            {
+                if (sb.Length > 1) sb.Append(',');
+                sb.Append("{\"at\":").Append(e.At).Append(",\"kind\":").Append(Json(e.Kind)).Append(",\"text\":").Append(Json(e.Text)).Append('}');
+            }
+            return sb.Append(']').ToString();
+        }
+    }
+
+    // Invitation ou demande en cours à l'écran du jeu : affichée en fenêtre sur le panneau jusqu'à ce que le jeu la retire.
+    class Ask { public string Id, Kind, Who, Text; public long At; }
+    static Ask Prompt;
+    static string PendNotice;          // notification écrite sur plusieurs lignes, en cours de lecture
+    static long PendAt;
+    static int PendLines;
+    static readonly Regex NoticeEndRx = new Regex(@"\[(\d+)\], Action: (?:Remove|StartFade)");
+    static readonly Regex NoticeIdRx = new Regex(@"^""\s*\[(\d+)\]");
+
+    static string PromptJson()
+    {
+        var p = Prompt;
+        if (p == null) return "null";
+        return "{\"id\":" + Json(p.Id) + ",\"kind\":" + Json(p.Kind) + ",\"who\":" + Json(p.Who) + ",\"text\":" + Json(p.Text) + ",\"at\":" + p.At + "}";
     }
 
     static long ParseAmount(string s)
@@ -365,16 +438,18 @@ public static class ScPanel
     // Classe une notification du HUD pour le journal ; null si elle n'y a pas sa place.
     static string NoticeKind(string lower)
     {
-        if (lower.StartsWith("nouvelle mission") || lower.StartsWith("mission terminée") || lower.StartsWith("objectif terminé")
-            || lower.StartsWith("contrat partagé") || lower.StartsWith("contract accepted") || lower.StartsWith("mission disponible")
-            || lower.StartsWith("objectif clos") || lower.Contains("échou") || lower.StartsWith("mission complete") || lower.StartsWith("new mission"))
-            return "mission";
-        if (lower.Contains("auec") || lower.StartsWith("transaction valid")) return "argent";
-        if (lower.Contains("membre") || lower.Contains("chef d'équipe") || lower.StartsWith("groupe") || lower.Contains(" groupe")
-            || lower.Contains("expulsé") || lower.StartsWith("vous avez créé") || lower.Contains("party")) return "groupe";
-        if (lower.StartsWith("blessure") || lower.Contains("services d'urgence") || lower.StartsWith("lit médicalisé") || lower.Contains("injury")) return "sante";
-        if (lower.Contains("voyage quanti") || lower.Contains("voyage quantum") || lower.Contains("quantum travel")) return "quantique";
-        if (lower.Contains("propriété privée") || lower.Contains("zone réglementée") || lower.Contains("restricted area")) return "zone";
+        Func<string[], bool> starts = a => { foreach (string x in a) if (lower.StartsWith(x)) return true; return false; };
+        Func<string[], bool> has = a => { foreach (string x in a) if (lower.Contains(x)) return true; return false; };
+        if (has(new[] { "party", "friend", "membre", "member joined", "member left", "chef d'équipe", " groupe", "expulsé", " ami" })
+            || starts(new[] { "groupe", "vous avez créé" })) return "groupe";
+        if (starts(new[] { "nouvelle mission", "nouvel objectif", "mission ", "objectif ", "contrat ", "new mission", "new objective", "objective ", "contract " })
+            || lower.Contains("échou")) return "mission";
+        if (lower.Contains("auec") || starts(new[] { "transaction " })) return "argent";
+        if (starts(new[] { "blessure", "lit médicalisé" }) || has(new[] { "services d'urgence", "injury", "medical bed", "emergency services" })) return "sante";
+        if (has(new[] { "voyage quanti", "voyage quantum", "quantum travel" })) return "quantique";
+        if (lower.Contains("hangar")) return "hangar";
+        if (ChannelRx.IsMatch(lower)) return "vaisseau";
+        if (has(new[] { "propriété privée", "private property", "zone réglementée", "restricted area", "armistice", "juridiction", "jurisdiction", "surveill", "monitored" })) return "zone";
         return null;
     }
 
@@ -477,6 +552,8 @@ public static class ScPanel
             ShipAt = PilotSeatLeftAt = 0;
             OnBoard = -1;
             Events.Clear();
+            Prompt = null;
+            PendNotice = null;
             SessionStart = 0;
             StatMissions = StatQuantum = StatInjuries = 0;
             StatEarned = StatSpent = 0;
@@ -485,6 +562,21 @@ public static class ScPanel
 
     static void ParseLine(string line)
     {
+        if (PendNotice != null)
+        {
+            string rest = TimeRx.Replace(line, "").Trim();
+            int q = rest.IndexOf('"');
+            if (q < 0 && ++PendLines < 5) { PendNotice += "\n" + rest; return; }
+            string full = PendNotice;
+            PendNotice = null;
+            if (q >= 0) { lock (StateGate) HandleNotice(full + "\n" + rest.Substring(0, q), rest.Substring(q), PendAt); return; }
+        }
+        var done = line.Contains("], Action: ") ? NoticeEndRx.Match(line) : null;
+        if (done != null && done.Success)
+        {
+            lock (StateGate) if (Prompt != null && Prompt.Id == done.Groups[1].Value) Prompt = null;
+            return;
+        }
         bool isNotice = line.Contains("Added notification");
         bool seatLeft = line.Contains("ClearDriver");
         bool shop = line.Contains("SendShopBuyRequest");
@@ -530,50 +622,73 @@ public static class ScPanel
             var lm = LocationRx.Match(line);
             if (lm.Success) { Location = lm.Groups[1].Value; LocationAt = at; return; }
 
-            var nm = NoticeRx.Match(line);
-            if (!nm.Success) return;
-            string text = TagRx.Replace(nm.Groups[1].Value, "").Trim().TrimEnd(':').Trim();
-            if (text.Length == 0) return;
-            Notice = text; NoticeAt = at;
-            string low = text.ToLowerInvariant();
-            string kind = NoticeKind(low);
-            if (kind != null)
-            {
-                AddEvent(at, kind, text);
-                if (low.StartsWith("mission terminée") || low.StartsWith("mission complete")) StatMissions++;
-                if (low.StartsWith("blessure") || low.Contains("injury")) StatInjuries++;
-                if (kind == "argent")
-                {
-                    var rm = RewardRx.Match(text);
-                    if (rm.Success) StatEarned += ParseAmount(rm.Groups[1].Value);
-                }
-            }
+            const string mark = "Added notification \"";
+            int from = line.IndexOf(mark);
+            if (from < 0) return;
+            from += mark.Length;
+            int close = line.IndexOf('"', from);
+            if (close < 0) { PendNotice = line.Substring(from); PendAt = at; PendLines = 0; return; }
+            HandleNotice(line.Substring(from, close - from), line.Substring(close), at);
+        }
+    }
 
-            var cm = ChannelRx.Match(text);
-            if (cm.Success)
+    // Notification complète du jeu (une ou plusieurs lignes) ; tail : la suite de la ligne, qui porte son numéro.
+    static void HandleNotice(string raw, string tail, long at)
+    {
+        var parts = new List<string>();
+        foreach (string part in TagRx.Replace(raw, "").Split('\n'))
+        {
+            string t = Regex.Replace(part, @"~mission\([^)]*\)", "…").Trim().Trim(':').Trim();
+            if (t.Length > 0) parts.Add(t);
+        }
+        if (parts.Count == 0) return;
+        string text = string.Join(" — ", parts.ToArray());
+        Notice = text; NoticeAt = at;
+        string low = text.ToLowerInvariant();
+        bool shared = low.StartsWith("contract shared") || low.StartsWith("contrat partagé");
+        if (shared || (parts.Count > 1 && low.EndsWith("?")))
+        {
+            var id = NoticeIdRx.Match(tail);
+            if (id.Success) Prompt = new Ask { Id = id.Groups[1].Value, At = at, Who = shared ? "" : parts[0], Text = shared ? text : parts[parts.Count - 1],
+                Kind = shared ? "contrat" : low.Contains("party") || low.Contains("groupe") ? "groupe" : low.Contains("friend") || low.Contains(" ami") ? "ami" : "autre" };
+        }
+        string kind = NoticeKind(low);
+        if (kind != null)
+        {
+            AddEvent(at, kind, text);
+            if (low.StartsWith("mission terminée") || low.StartsWith("mission complete") || low.StartsWith("contract complete")) StatMissions++;
+            if (low.StartsWith("blessure") || low.Contains("injury")) StatInjuries++;
+            if (kind == "argent")
             {
-                string verb = cm.Groups[1].Value.ToLowerInvariant();
-                bool joined = verb == "rejoint" || verb == "joined";
-                // On ignore la sortie d'un autre vaisseau que celui où l'on est (changement d'équipage).
-                if (joined || Ship == null || Ship == cm.Groups[2].Value)
-                {
-                    Ship = cm.Groups[2].Value;
-                    ShipOwner = cm.Groups[3].Value;
-                    OnBoard = joined ? 1 : 0;
-                    ShipAt = at;
-                }
-                return;
+                var rm = RewardRx.Match(text);
+                if (rm.Success) StatEarned += ParseAmount(rm.Groups[1].Value);
             }
+        }
 
-            string lower = text.ToLowerInvariant();
-            bool leaving = lower.StartsWith("départ") || lower.StartsWith("sortie") || lower.Contains("leaving") || lower.Contains("exit");
-            if (lower.Contains("armistice")) { Armistice = leaving ? 0 : 1; ArmisticeAt = at; }
-            else if (lower.Contains("surveill") || lower.Contains("monitored")) Monitored = leaving ? 0 : 1;
-            else if (lower.Contains("juridiction") || lower.Contains("jurisdiction"))
+        var cm = ChannelRx.Match(text);
+        if (cm.Success)
+        {
+            string verb = cm.Groups[1].Value.ToLowerInvariant();
+            bool joined = verb == "rejoint" || verb == "joined";
+            // On ignore la sortie d'un autre vaisseau que celui où l'on est (changement d'équipage).
+            if (joined || Ship == null || Ship == cm.Groups[2].Value)
             {
-                var jm = JurisdictionRx.Match(text);
-                if (jm.Success) { Jurisdiction = jm.Groups[1].Value; JurisdictionAt = at; }
+                Ship = cm.Groups[2].Value;
+                ShipOwner = cm.Groups[3].Value;
+                OnBoard = joined ? 1 : 0;
+                ShipAt = at;
             }
+            return;
+        }
+
+        string lower = text.ToLowerInvariant();
+        bool leaving = lower.StartsWith("départ") || lower.StartsWith("sortie") || lower.Contains("leaving") || lower.Contains("exit");
+        if (lower.Contains("armistice")) { Armistice = leaving ? 0 : 1; ArmisticeAt = at; }
+        else if (lower.Contains("surveill") || lower.Contains("monitored")) Monitored = leaving ? 0 : 1;
+        else if (lower.Contains("juridiction") || lower.Contains("jurisdiction"))
+        {
+            var jm = JurisdictionRx.Match(text);
+            if (jm.Success) { Jurisdiction = jm.Groups[1].Value; JurisdictionAt = at; }
         }
     }
 
@@ -594,6 +709,7 @@ public static class ScPanel
                 + ",\"ship\":" + Json(Ship) + ",\"shipOwner\":" + Json(ShipOwner) + ",\"shipAt\":" + ShipAt
                 + ",\"pilotSeatLeftAt\":" + PilotSeatLeftAt
                 + ",\"events\":" + EventsJson()
+                + ",\"journalRev\":" + JournalRev + ",\"prompt\":" + PromptJson()
                 + ",\"stats\":{\"sessionStart\":" + SessionStart + ",\"missions\":" + StatMissions + ",\"quantum\":" + StatQuantum
                 + ",\"injuries\":" + StatInjuries + ",\"earned\":" + StatEarned + ",\"spent\":" + StatSpent + "}"
                 + ",\"now\":" + (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds
@@ -830,6 +946,12 @@ public static class ScPanel
         {
             TeleJson = sb.ToString();
             TeleAt = now;
+            foreach (string e in ev)
+            {
+                if (e.Contains("\"type\":2,")) AddEvent(now, "sante", "Mort");
+                else if (e.Contains("\"type\":5,")) AddEvent(now, "sante", "Réapparition");
+                else if (e.Contains("\"type\":6,")) AddEvent(now, "sante", "À terre");
+            }
             foreach (string e in ev) { TeleEvents.Add(e); if (TeleEvents.Count > 20) TeleEvents.RemoveAt(0); }
         }
     }
@@ -1343,6 +1465,7 @@ public static class ScPanel
         if (path == "/api/beat") { Reply(s, 200, "ok"); return; }
         // La tablette interroge l'état chaque seconde, ce qui sert aussi de battement.
         if (path == "/api/state") { Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(StateJson())); return; }
+        if (path == "/api/journal") { Reply(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JournalJson())); return; }
         if (path == "/api/action") { TrigSend(s, q); return; }
         if (path == "/api/actions")
         {

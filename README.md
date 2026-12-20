@@ -6,7 +6,7 @@ Ta tablette ou ton téléphone devient un panneau de boutons. Chaque bouton envo
 
 Rien à installer : le serveur tourne avec PowerShell, déjà présent sur Windows, ou avec Python 3 sous Linux (voir « Sous Linux »). La tablette n'a besoin que d'un navigateur. Le panneau suit le LIVE comme le PTU.
 
-**[Télécharger la dernière version](../../releases/latest)** · version 1.8.3 · Windows et Linux · licence non commerciale
+**[Télécharger la dernière version](../../releases/latest)** · version 1.8.4 · Windows et Linux · licence non commerciale
 
 <p align="center">
   <img src="docs/images/tablette-vol-drake.jpg" alt="Onglet Vol sur tablette" width="49%">
@@ -305,11 +305,11 @@ Le catalogue (⚙) marque ces actions « cachée du menu », et celles qui n'ont
 
 ## Onglet Journal
 
-À gauche, les totaux de la session : durée jusqu'à la dernière activité, missions terminées, gains (récompenses en aUEC), dépenses en boutique, sauts quantiques de ton vaisseau et blessures. À droite, les 40 derniers événements : missions, gains, achats, groupe, santé, quantique, zones privées. Tout se remet à zéro au lancement suivant du jeu.
+À gauche, le **contrat suivi** (Star Citizen 5.0, télémétrie activée) et les totaux de la session : durée, missions terminées, gains, dépenses en boutique, sauts quantiques de ton vaisseau et blessures. Ces totaux se remettent à zéro au lancement suivant du jeu.
 
-Le jeu n'écrit plus les morts ni les destructions de vaisseaux dans son journal, donc le panneau ne peut pas les compter.
+À droite, le journal : missions et objectifs, argent, groupe et amis, hangar, vaisseaux, santé, zones. Il se remplit **même quand l'onglet n'est pas ouvert**, avec le jeu en français ou en anglais, tant que SC Panel tourne sur le PC. S'il démarre après le jeu, il relit la session depuis le début. Des filtres trient l'affichage ; « Tout » laisse de côté les passages de zone. Sous Windows, les 600 derniers événements sont gardés d'une session à l'autre dans `perso/journal.txt`.
 
-Les boutons **Accepter**, **Refuser** et **Ignorer** répondent aux invitations (groupe, partage de mission). Ignorer correspond au maintien de la touche du jeu.
+Quand le jeu affiche une **invitation de groupe, une demande d'ami ou un contrat partagé**, une fenêtre s'ouvre sur le panneau, quel que soit l'onglet, avec le nom du joueur et les boutons **Accepter** et **Refuser**. Elle se ferme quand le jeu retire la demande. Les boutons envoient la touche du jeu : sa fenêtre doit être au premier plan sur le PC. Les mêmes boutons, plus **Ignorer**, restent dans l'onglet Journal.
 
 ## Couleurs par constructeur
 
@@ -410,7 +410,7 @@ Pour une nouvelle version, augmente le numéro dans `version.txt` avant de lance
 - **Ce que SC Panel lit** : le `Game.log`, tes réglages de touches, les raccourcis par défaut du jeu et, si tu l'actives, la télémétrie locale (état du vaisseau et du personnage, lieu, contrat suivi, solde UEC, performances).
 - **À quoi ça sert** : afficher ces informations sur ton panneau et choisir les bonnes touches. Rien d'autre.
 - **Où ça va** : de ton PC à tes propres appareils, sur ton réseau local. SC Panel n'envoie rien à son auteur ni à un site internet, sans compte ni statistiques. L'adresse `https://` chiffre l'échange avec la tablette.
-- **Ce qui est gardé** : tes réglages, ton jeton et ton mot de passe de télémétrie (chiffré), dans le dossier `perso` du PC. Le navigateur de chaque appareil garde aussi le jeton et tes préférences d'affichage. Pour tout effacer : supprime le dossier `perso` et les données du site dans le navigateur.
+- **Ce qui est gardé** : le journal des derniers événements (`perso/journal.txt`), tes réglages, ton jeton et ton mot de passe de télémétrie (chiffré), dans le dossier `perso` du PC. Le navigateur de chaque appareil garde aussi le jeton et tes préférences d'affichage. Pour tout effacer : supprime le dossier `perso` et les données du site dans le navigateur.
 - **Une question, un problème ?** Ouvre une [issue sur GitHub](https://github.com/OverFlow92/sc-panel/issues). Elle est publique : n'y mets jamais ton jeton, ton mot de passe, ni une capture où on les voit.
 
 ## Licence et contributions
